@@ -1,0 +1,83 @@
+# Smart Dashboard
+
+A bilingual French and English dashboard for Paris time, local weather, and upcoming RER B departures. The default station is Bourg-la-Reine.
+
+## Run with Docker
+
+Requirements: Docker and Docker Compose v2.
+
+```sh
+cp .env.example .env
+# Set PRIM_API_KEY in .env to display train departures.
+docker compose up -d --build
+```
+
+Open the dashboard at <http://localhost:8000>. By default, the port is published on all interfaces so other devices can access it. Set `DASHBOARD_BIND_ADDRESS=127.0.0.1` to restrict access to the host machine.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PRIM_API_KEY` | empty | Server-only [PRIM](https://prim.iledefrance-mobilites.fr/) API key. The clock and weather still work without it. |
+| `TRANSPORT_STATION_NAME` | `Bourg-la-Reine` | Station shown on the dashboard. Also used for weather lookup if `WEATHER_CITY` is unset or empty. |
+| `WEATHER_CITY` | value of `TRANSPORT_STATION_NAME` | Municipality to look up in Open-Meteo, e.g. `WEATHER_CITY=Massy` for Fontaine-Michalon station. |
+| `RER_B_STOP_AREA_ID` | `43097` | PRIM stop area ID. Update it when changing stations. |
+| `RER_B_LINE_REF` | `STIF:Line::C01743:` | PRIM line reference. |
+| `RER_B_EXCLUDED_DESTINATIONS` | `Robinson` | Comma-separated list of destinations to exclude. An empty value disables the filter. |
+| `WALK_TO_STATION_MINUTES` | `6` | Walking time to the station, from 0 to 60 minutes. |
+| `LEAVE_BUFFER_MINUTES` | `2` | Extra time to allow before departure, from 0 to 30 minutes. |
+| `DASHBOARD_PORT` | `8000` | Host port published by Compose. |
+| `DASHBOARD_DEFAULT_LANGUAGE` | `fr` | Default UI language (`fr` or `en`). Unset or unsupported values fall back to French. |
+| `DASHBOARD_BIND_ADDRESS` | `0.0.0.0` | Host address on which Compose publishes the port. |
+
+Run `docker compose ps` to check the service's health. `/health` checks that the server responds independently of PRIM and Open-Meteo. To troubleshoot an unavailable feed, check `docker compose logs --tail=100 dashboard` and the corresponding endpoint (`/api/next_departures` or `/api/weather`). The legacy `/api/rer_north` and `/api/rer_south` endpoints are deprecated but remain available.
+
+## Use the dashboard
+
+- Use **Widgets** to hide or reorder cards and show three to six trains per direction. The browser saves your preferences, including the theme.
+- Use the **Language** selector to choose English or French for this browser. Choose **Server default** to follow `DASHBOARD_DEFAULT_LANGUAGE`.
+- The browser expires departures to the second. Unrecognized destinations appear under **Direction unconfirmed**. Canceled trains remain marked until their scheduled departure time.
+- The browser refreshes departures based on the next train and refreshes weather every 20 minutes. The server shares cached results across requests for up to 60 seconds for trains and 10 minutes for weather. The refresh buttons also use these caches.
+- Returning to the tab or reconnecting triggers a refresh. If a refresh fails, the dashboard retries automatically and marks the last available data as stale. During a failure, weather data older than an hour is hidden.
+
+## Develop locally
+
+Requirements: Python 3.12 and either Node 22 LTS (22.13 or later) or Node 24 LTS. If you use `nvm`, `nvm install` reads `.nvmrc`.
+
+From the project root, start the backend in one terminal:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload
+```
+
+When running without Docker, export any settings you need in this terminal. Compose loads `.env` automatically; this Uvicorn command does not.
+
+Start the frontend in a second terminal:
+
+```sh
+cd smart-dashboard
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite proxies `/api` to `127.0.0.1:8000`. FastAPI documents the response contracts at <http://localhost:8000/docs>.
+
+### Project layout and checks
+
+- `backend/`: routes and application lifecycle in `main.py`, configuration in `settings.py`, and provider logic in `transport.py` and `weather.py`. `feeds.py` handles shared HTTP access and caching.
+- `smart-dashboard/src/`: React dashboard, widgets in `components/`, browser preferences, and feed refresh logic.
+- `tests/`: backend tests with mocked provider responses. The Docker image builds the frontend and serves it through FastAPI.
+
+```sh
+python -m unittest discover -s tests -v
+uvx ruff check backend tests
+uvx ruff format --check backend tests
+cd smart-dashboard
+npm run lint
+npm run build  # includes TypeScript type checking
+```
+
+Python dependencies are pinned in `backend/requirements.txt`. When updating them, verify that they install in a fresh virtual environment and rerun the tests.
+
+Data sources: [Île-de-France Mobilités / PRIM](https://prim.iledefrance-mobilites.fr/) and [Open-Meteo](https://open-meteo.com/). Weather icons: [Meteocons](https://github.com/basmilius/weather-icons) (MIT license).

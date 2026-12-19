@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!backend/
+!backend/*.py
+!backend/requirements.txt
+!smart-dashboard/
+!smart-dashboard/index.html
+!smart-dashboard/package.json
+!smart-dashboard/package-lock.json
+!smart-dashboard/tsconfig.json
+!smart-dashboard/vite.config.js
+!smart-dashboard/src/
+!smart-dashboard/src/**
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

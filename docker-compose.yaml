@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "${DASHBOARD_BIND_ADDRESS:-0.0.0.0}:${DASHBOARD_PORT:-8000}:8000"
+    environment:
+      DASHBOARD_DEFAULT_LANGUAGE: "${DASHBOARD_DEFAULT_LANGUAGE:-fr}"
+      PRIM_API_KEY: "${PRIM_API_KEY:-}"
+      TRANSPORT_STATION_NAME:
+      WEATHER_CITY:
+      RER_B_LINE_REF:
+      RER_B_STOP_AREA_ID:
+      RER_B_EXCLUDED_DESTINATIONS:
+      WALK_TO_STATION_MINUTES:
+      LEAVE_BUFFER_MINUTES:
+    restart: unless-stopped

@@ -1,0 +1,71 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from .feeds import ProviderError
+from .settings import Settings
+from .transport import Board, LegacyBoard, TransportFeed
+from .weather import Weather, WeatherFeed
+
+logger = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = Settings.from_env()
+    app.state.default_language = settings.default_language
+    async with httpx.AsyncClient(timeout=httpx.Timeout(6, connect=3)) as client:
+        app.state.weather = WeatherFeed(client, settings.weather_city or settings.station)
+        app.state.transport = TransportFeed(client, settings)
+        yield
+
+
+app = FastAPI(title="Smart Dashboard", lifespan=lifespan)
+
+
+@app.exception_handler(ProviderError)
+async def provider_error(_request: Request, error: ProviderError) -> JSONResponse:
+    if error.status != 503:
+        logger.warning("Provider %s: %s", error.provider, error)
+    return JSONResponse(status_code=error.status, content={"detail": str(error)})
+
+
+@app.get("/health", include_in_schema=False)
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/weather")
+async def get_weather(request: Request) -> Weather:
+    return await request.app.state.weather.get()
+
+
+@app.get("/api/config")
+async def get_config(request: Request) -> dict[str, str]:
+    return {"default_language": request.app.state.default_language}
+
+
+@app.get("/api/next_departures")
+async def get_next_departures(request: Request) -> Board:
+    return await request.app.state.transport.get()
+
+
+@app.get("/api/rer_north", deprecated=True)
+async def get_rer_north(request: Request) -> LegacyBoard:
+    return await request.app.state.transport.legacy("north")
+
+
+@app.get("/api/rer_south", deprecated=True)
+async def get_rer_south(request: Request) -> LegacyBoard:
+    return await request.app.state.transport.legacy("south")
+
+
+frontend_dir = Path(__file__).resolve().parent / "frontend"
+if frontend_dir.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")

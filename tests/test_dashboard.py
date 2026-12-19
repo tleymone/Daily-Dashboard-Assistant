@@ -1,0 +1,186 @@
+import asyncio
+import os
+import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import ANY, patch
+
+import httpx
+
+from backend.feeds import ProviderError
+from backend.main import app, lifespan
+from backend.settings import Settings
+from backend.transport import TransportFeed
+from backend.weather import WeatherFeed
+
+
+def visit(destination: str, arrival: str, departure: str | None = None) -> dict:
+    return {
+        "MonitoredVehicleJourney": {
+            "MonitoredCall": {
+                "DestinationDisplay": [{"value": destination}],
+                "ExpectedArrivalTime": arrival,
+                "ExpectedDepartureTime": departure,
+            },
+        },
+    }
+
+
+def siri(*deliveries: dict) -> dict:
+    return {"Siri": {"ServiceDelivery": {"StopMonitoringDelivery": list(deliveries)}}}
+
+
+class RoutesTest(unittest.IsolatedAsyncioTestCase):
+    async def test_config_exposes_only_the_supported_default_language(self):
+        transport = httpx.ASGITransport(app=app)
+        for extra_env, expected in (
+            ({}, "fr"),
+            ({"DASHBOARD_DEFAULT_LANGUAGE": " EN "}, "en"),
+            ({"DASHBOARD_DEFAULT_LANGUAGE": "fr"}, "fr"),
+            ({"DASHBOARD_DEFAULT_LANGUAGE": "unsupported"}, "fr"),
+        ):
+            env = {"PRIM_API_KEY": "test-key", **extra_env}
+            with self.subTest(env=extra_env), patch.dict(os.environ, env, clear=True):
+                async with lifespan(app), httpx.AsyncClient(transport=transport) as client:
+                    response = await client.get("http://dashboard/api/config")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json(), {"default_language": expected})
+
+    async def test_weather_city_can_be_configured_independently_of_the_station(self):
+        for extra_env, city in (
+            ({}, "Fontaine-Michalon"),
+            ({"WEATHER_CITY": "  "}, "Fontaine-Michalon"),
+            ({"WEATHER_CITY": " Massy "}, "Massy"),
+        ):
+            env = {"TRANSPORT_STATION_NAME": "Fontaine-Michalon", **extra_env}
+            with (
+                self.subTest(env=env),
+                patch.dict(os.environ, env, clear=True),
+                patch("backend.main.WeatherFeed") as weather_feed,
+            ):
+                async with lifespan(app):
+                    weather_feed.assert_called_once_with(ANY, city)
+
+    async def test_application_starts_without_external_services(self):
+        transport = httpx.ASGITransport(app=app)
+        with patch.dict(os.environ, {"PRIM_API_KEY": ""}):
+            async with lifespan(app), httpx.AsyncClient(transport=transport) as client:
+                root = "http://dashboard"
+                self.assertEqual((await client.get(f"{root}/health")).json(), {"status": "ok"})
+                for route in ("next_departures", "rer_north", "rer_south"):
+                    response = await client.get(f"{root}/api/{route}")
+                    self.assertEqual(response.status_code, 503)
+                schema = (await client.get(f"{root}/openapi.json")).json()
+                self.assertIn("Board", schema["components"]["schemas"])
+
+
+class TransportTest(unittest.IsolatedAsyncioTestCase):
+    async def test_departures_are_sorted_deduplicated_and_shared_across_requests(self):
+        now = datetime.now(UTC)
+        soon = (now + timedelta(minutes=5)).isoformat()
+        later = (now + timedelta(minutes=6)).isoformat()
+        north = visit("Paris Nord", later, soon)
+        calls = 0
+
+        async def handler(request):
+            nonlocal calls
+            calls += 1
+            self.assertEqual(request.url.params["MonitoringRef"], "STIF:StopArea:SP:43097:")
+            self.assertEqual(request.url.params["LineRef"], "STIF:Line::C01743:")
+            self.assertEqual(request.headers["apiKey"], "test-key")
+            return httpx.Response(
+                200,
+                json=siri(
+                    {"MonitoredStopVisit": [visit("Saint-Rémy", later), visit("Robinson", soon)]},
+                    {"MonitoredStopVisit": [north, north, visit("Paris Nord", now.isoformat())]},
+                ),
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            feed = TransportFeed(client, Settings(prim_api_key="test-key"))
+            first, second = await asyncio.gather(feed.get(), feed.get())
+
+        self.assertEqual(calls, 1)
+        self.assertEqual(first, second)
+        self.assertEqual(
+            [departure.direction for departure in first.departures], ["north", "south"]
+        )
+        self.assertEqual(
+            first.departures[0].time.timestamp(), int(datetime.fromisoformat(soon).timestamp())
+        )
+        self.assertIsNotNone(first.departures[0].time.utcoffset())
+
+    async def test_legacy_and_empty_responses_keep_their_contract(self):
+        def handler(request):
+            if request.url.params["MonitoringRef"] == "STIF:StopPoint:Q:473954:":
+                # The two UTC instants are in the repeated local hour when daylight saving ends.
+                return httpx.Response(
+                    200,
+                    json=siri(
+                        {
+                            "MonitoredStopVisit": [
+                                visit("Paris Nord", "2026-10-25T00:30:00Z"),
+                                visit("Paris Nord", "2026-10-25T01:30:00Z"),
+                            ]
+                        }
+                    ),
+                )
+            return httpx.Response(200, json=siri({}))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            feed = TransportFeed(client, Settings(prim_api_key="test-key"))
+            self.assertEqual((await feed.get()).departures, [])
+            result = await feed.legacy("north")
+        self.assertEqual(
+            result.model_dump(),
+            {
+                "departures": [
+                    {"time": "2026-10-25 02:30:00", "destination": "Paris Nord", "status": None},
+                    {"time": "2026-10-25 02:30:00", "destination": "Paris Nord", "status": None},
+                ]
+            },
+        )
+
+    async def test_invalid_provider_payload_is_not_an_empty_board(self):
+        response = httpx.Response(200, content=b"not json")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: response)) as client:
+            feed = TransportFeed(client, Settings(prim_api_key="test-key"))
+            with self.assertRaises(ProviderError) as error:
+                await feed.get()
+        self.assertEqual(error.exception.status, 502)
+
+
+class WeatherTest(unittest.IsolatedAsyncioTestCase):
+    async def test_forecast_crosses_midnight_and_tolerates_missing_optional_values(self):
+        def handler(request):
+            if request.url.path.endswith("/search"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {"name": "Bourg-la-Reine", "latitude": 48.78, "longitude": 2.31},
+                        ]
+                    },
+                )
+            self.assertEqual(request.url.params["forecast_days"], "2")
+            return httpx.Response(
+                200,
+                json={
+                    "current": {
+                        "time": "2026-12-19T23:15",
+                        "temperature_2m": 0.5,
+                        "weather_code": 3,
+                        "is_day": 0,
+                    },
+                    "hourly": {
+                        "time": ["2026-12-19T23:00", "2026-12-20T00:00", "2026-12-20T01:00"],
+                        "temperature_2m": [0.5, 0.0, None],
+                    },
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            data = await WeatherFeed(client, "Bourg-la-Reine").get()
+        self.assertEqual(data.current_temp, 0.5)
+        self.assertIsNone(data.wind_speed)
+        self.assertEqual([hour.time for hour in data.next_hours], ["2026-12-20T00:00"])
+        self.assertIsNone(data.next_hours[0].precipitation_probability)
