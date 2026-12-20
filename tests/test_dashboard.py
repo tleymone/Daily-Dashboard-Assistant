@@ -111,6 +111,9 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         soon = (now + timedelta(minutes=5)).isoformat()
         later = (now + timedelta(minutes=6)).isoformat()
         north = visit("Paris Nord", later, soon, "2")
+        cancelled = visit("Mitry - Claye", soon)
+        cancelled["MonitoredVehicleJourney"]["MonitoredCall"]["DepartureStatus"] = "cancelled"
+        terminates_here = visit("Bourg-la-Reine", soon)
         calls = 0
 
         async def handler(request):
@@ -123,7 +126,15 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
                 200,
                 json=siri(
                     {"MonitoredStopVisit": [visit("Saint-Rémy", later), visit("Robinson", soon)]},
-                    {"MonitoredStopVisit": [north, north, visit("Paris Nord", now.isoformat())]},
+                    {
+                        "MonitoredStopVisit": [
+                            north,
+                            north,
+                            visit("Paris Nord", now.isoformat()),
+                            cancelled,
+                            terminates_here,
+                        ],
+                    },
                 ),
             )
 

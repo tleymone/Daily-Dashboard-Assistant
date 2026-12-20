@@ -53,6 +53,7 @@ ROUTE = [
 ]
 STATION_RANKS = {station_key(alias): rank for rank, names in enumerate(ROUTE) for alias in names}
 LEGACY_STOP_POINTS = {"north": "473954", "south": "473955"}
+INACTIVE_DEPARTURE_STATUSES = {"departed", "cancelled", "canceled", "supprimé", "supprime"}
 
 
 class Departure(BaseModel):
@@ -148,6 +149,7 @@ class TransportFeed:
         self._cache = FeedCache[Board]()
         self._excluded = tuple(filter(None, map(station_key, settings.excluded_destinations)))
         self._origin = _station_rank(settings.station)
+        self._station_key = station_key(settings.station)
 
     async def get(self) -> Board:
         return await self._cache.get(self._load)
@@ -199,12 +201,14 @@ class TransportFeed:
         departures_by_key: dict[tuple[float, str], Departure] = {}
         for journey in journeys:
             call = journey.call
+            status = call.status or ""
+            if status.strip().casefold() in INACTIVE_DEPARTURE_STATUSES:
+                continue
             destination = call.destination or journey.destination or "Destination inconnue"
             destination_key = station_key(destination)
-            if any(excluded in destination_key for excluded in self._excluded):
+            if destination_key == self._station_key:
                 continue
-            status = call.status or ""
-            if status.casefold() == "departed":
+            if any(excluded in destination_key for excluded in self._excluded):
                 continue
             time = _parse_time(call.departure) or _parse_time(call.arrival)
             if time is None or time.timestamp() <= now:
