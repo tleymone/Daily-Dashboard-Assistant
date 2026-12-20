@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260">
+  <defs>
+    <g id="tree">
+      <rect x="-12" y="-62" width="24" height="58" rx="12" fill="#42675c"/>
+      <path d="M0 0v-43m0 22-6-9m6 1 6-7" stroke="#284b43" stroke-width="2" fill="none"/>
+    </g>
+    <g id="cloud" fill="#fff6dc">
+      <path d="M0 0a20 20 0 0 1 26-18 29 29 0 0 1 56 6A19 19 0 0 1 110 0Z"/>
+    </g>
+  </defs>
+  <style>
+    #night:target + circle { fill: #fff1bd }
+    #night:target ~ .stars { display: block }
+    .stars { display: none }
+  </style>
+  <circle id="night" cx="451" cy="106" r="95" fill="#fff0b5" opacity=".47"/>
+  <circle cx="451" cy="106" r="73" fill="#ffb448"/>
+  <path class="stars" fill="#fff1bd" d="M170 58l4 10 10 4-10 4-4 10-4-10-10-4 10-4zm370-40 4 12 12 4-12 4-4 12-4-12-12-4 12-4zm164 58 3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/>
+  <g stroke="#733f30" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M428 94v6m46-6v6m-32 7q9 12 18 0"/>
+  </g>
+  <g fill="#fa8860"><ellipse cx="413" cy="111" rx="11" ry="6"/><ellipse cx="489" cy="111" rx="11" ry="6"/></g>
+  <use href="#cloud" transform="translate(200 98) scale(.8)"/>
+  <use href="#cloud" transform="translate(568 68) scale(1.2)"/>
+  <path d="M303 52q9-2 14 6 3-10 13-11m-49 20q6-1 10 5 2-7 9-8" fill="none" stroke="#95594b" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#ef9977" d="M60 260Q242 53 435 169T760 99V260"/>
+  <path fill="#ce7160" d="M155 260Q353 172 493 153T760 94V260"/>
+  <path fill="#98a477" d="M235 260Q448 114 760 184V260"/>
+  <use href="#tree" x="540" y="172"/>
+  <use href="#tree" transform="translate(564 173) scale(.7)"/>
+  <path fill="#ffeabc" d="M586 179v-47l29-30 30 30v47"/>
+  <path fill="#f3b77b" d="M645 132h53v48h-53"/>
+  <path fill="#8f453a" d="M655 116V91h12v25"/>
+  <path fill="#bc5036" d="m576 136 38-41h60l34 41h-65l-29-31-28 31"/>
+  <path fill="#694339" d="M607 179v-26a8 8 0 0 1 16 0v26m42-32h12v13h-12"/>
+  <circle cx="615" cy="128" r="6" fill="#694339"/>
+  <use href="#tree" transform="translate(723 183) scale(1.5)"/>
+  <path fill="#577c69" d="M0 260Q180 134 390 213T760 181V260"/>
+  <path fill="#365e53" d="M325 260Q525 134 760 185V260"/>
+  <path fill="#edd39c" d="M609 174Q505 207 617 219Q690 235 626 260H516Q636 238 567 226Q473 204 609 174"/>
+  <use href="#tree" transform="translate(251 199) scale(1.4)"/>
+  <use href="#tree" x="285" y="203"/>
+  <path stroke="#ffdb88" stroke-width="5" stroke-linecap="round" d="M159 227h1m16 6h1m130-13h1m98 24h1m15-9h1m274-19h1m15 9h1m8-16h1"/>
+</svg>

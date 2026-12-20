@@ -12,21 +12,20 @@ p {
 }
 main {
   color-scheme: light dark;
-  --bg: light-dark(#eff4fa, #0a111d);
-  --panel: light-dark(#fff, #141f30);
-  --ink: light-dark(#142640, #edf5ff);
-  --muted: light-dark(#52667e, #afc1d9);
-  --border: light-dark(#dae4ef, #293950);
-  --blue: light-dark(#155ca7, #86caff);
+  --bg: light-dark(#faf5ec, #201e20);
+  --panel: light-dark(#fffefa, #302c2c);
+  --ink: light-dark(#362c28, #fff4e6);
+  --muted: light-dark(#69615a, #d6c9bf);
+  --border: light-dark(#ebe2d5, #494140);
+  --blue: light-dark(#a64325, #ffae83);
   --green: light-dark(#006957, #61e2bc);
   --warn: light-dark(#a33a10, #ffac81);
   color: var(--ink);
-  background:
-    radial-gradient(ellipse at 15% 0%, light-dark(#deebfc, #142743), transparent 60%), var(--bg);
+  background: var(--bg);
   min-height: 100dvh;
   padding: clamp(14px, 4vw, 60px);
   font:
-    500 1rem/1.4 system-ui,
+    550 1rem/1.4 'Nunito Sans Variable',
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -37,7 +36,7 @@ main[data-theme='dark'] {
   color-scheme: dark;
 }
 .shell {
-  max-width: 1100px;
+  max-width: 1460px;
   margin: auto;
 }
 header,
@@ -56,10 +55,41 @@ label,
 }
 header {
   margin-bottom: 24px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+}
+nav {
+  display: flex;
+  gap: 4px;
+}
+nav button, .edit {
+  border: none;
+  border-radius: 40px;
+  padding: 13px 20px;
+  font-size: 16px;
+  background: transparent;
+}
+nav button:hover:enabled, .edit:hover:enabled, .edit[aria-expanded=true] {
+  background: var(--panel);
+}
+nav button[aria-current], nav button[aria-current]:hover {
+  background: var(--blue);
+  color: var(--panel);
+}
+.settings input[type=text] {
+  width: min(14em, 45vw);
+  height: 42px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+.settings h2 {
+  margin: 20px 0 8px;
 }
 h1 {
-  font-size: clamp(18px, 2.4vw, 24px);
+  font-size: clamp(24px, 3vw, 42px);
+  overflow-wrap: anywhere;
+  display: block;
   margin-right: auto;
   letter-spacing: -0.04em;
 }
@@ -126,8 +156,48 @@ button[aria-expanded='true'] {
 .grid,
 .directions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+}
+.grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+}
+.grid > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .weather:has(+ .board),
+  .board + .weather {
+    grid-column: span 5;
+  }
+  .board:has(+ .weather),
+  .weather + .board {
+    grid-column: span 7;
+  }
+}
+@media (min-width: 1150px) and (orientation: landscape) {
+  main {
+    padding: clamp(20px, 2.5vw, 56px);
+  }
+  .shell {
+    max-width: 1800px;
+  }
+  header {
+    margin-bottom: 16px;
+  }
+  .grid .clock-time {
+    font-size: clamp(3.75rem, 5.5vw, 6.5rem);
+  }
+  .board li {
+    font-size: clamp(1rem, 1.25vw, 1.45rem);
+  }
+  .board .leave {
+    font-size: clamp(1rem, 1.25vw, 1.45rem);
+  }
+  .board .leave small {
+    font-size: 0.7em;
+  }
 }
 section {
   padding: clamp(18px, 3vw, 32px);
@@ -136,7 +206,6 @@ section {
   border-radius: 24px;
   box-shadow: 0 10px 32px #071a3808;
 }
-.wide,
 .unknown {
   grid-column: 1/-1;
 }
@@ -166,9 +235,69 @@ h2 {
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
+.clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 55% 24px 4%;
+  min-height: clamp(220px, 19vw, 295px);
+  background: url('./hills.svg') right bottom / auto 100% no-repeat,
+    linear-gradient(110deg, light-dark(#ffebce, #493035), light-dark(#ffc09c, #93524b));
+  background-size: min(62%, 860px) auto, cover;
+  border: none;
+}
+.clock:has(.night) {
+  background-image: url('./hills.svg#night'),
+    linear-gradient(110deg, light-dark(#efe4f7, #383149), light-dark(#bcabd6, #59517e));
+}
+.clock .date {
+  margin-top: 3px;
+  font-size: clamp(0.875rem, 2vw, 1.125rem);
+}
+.clock-time {
+  margin-top: 10px;
+  color: var(--ink);
+  font-size: clamp(3rem, 7vw, 6rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.clock-time span {
+  color: var(--muted);
+  font-size: 0.5em;
+  letter-spacing: 0;
+}
 .weather {
   min-width: 0;
-  background: linear-gradient(145deg, var(--panel) 5%, light-dark(#e2f2ff, #193959) 100%);
+  background: linear-gradient(145deg, light-dark(#edf4e9, #293937), light-dark(#dcebe1, #24312e));
+}
+.overview :is(.hourly, .hourly-heading) {
+  display: none;
+}
+@media (min-width: 900px) {
+  .overview:has(.unknown) .hourly {
+    display: grid;
+  }
+  .overview:has(.unknown) .hourly-heading {
+    display: flex;
+  }
+}
+.overview .directions {
+  margin-top: 14px;
+}
+.overview li {
+  min-height: 60px;
+  font-size: 1rem;
+}
+.overview .leave {
+  font-size: .95rem;
+}
+.weather h2 {
+  font-size: 1.15rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
 }
 .weather .heading {
   min-height: 44px;
@@ -231,9 +360,13 @@ p {
   font-size: 0.875rem;
   margin-top: 12px;
 }
+.board {
+  container-type: inline-size;
+}
 .directions {
   margin-top: 24px;
-  gap: 32px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 3cqw, 32px);
 }
 article {
   --accent: var(--blue);
@@ -262,19 +395,6 @@ li {
   padding: 12px 4px;
   font-weight: 650;
   overflow-wrap: anywhere;
-}
-li.cancelled::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  border-top: 2px solid var(--warn);
-  pointer-events: none;
-}
-li.cancelled .leave {
-  color: var(--warn);
-  background: transparent;
 }
 li + li {
   border-top: 1px solid var(--border);
@@ -453,13 +573,35 @@ small {
   color: var(--muted);
   font-size: 0.78rem;
 }
-@media (max-width: 850px) {
+@container (max-width: 600px) {
   .directions {
     grid-template-columns: 1fr;
-    gap: 20px;
   }
 }
 @media (max-width: 680px) {
+  nav button, .edit {
+    font-size: .8rem;
+    padding: 9px;
+    gap: 4px;
+    flex-direction: column;
+  }
+  .edit span {
+    display: none;
+  }
+  .clock {
+    padding: 20px 16px 23vw;
+    background-size: 85% auto, cover;
+  }
+  .clock-time {
+    font-size: 3rem;
+  }
+  .weather-periods > div {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .weather-periods span {
+    min-width: 64px;
+  }
   .grid {
     grid-template-columns: 1fr;
     gap: 14px;
