@@ -4,6 +4,7 @@ COPY smart-dashboard/package.json smart-dashboard/package-lock.json ./
 RUN npm ci
 COPY smart-dashboard/index.html smart-dashboard/tsconfig.json smart-dashboard/vite.config.js ./
 COPY smart-dashboard/src/ ./src/
+COPY smart-dashboard/public/ ./public/
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
