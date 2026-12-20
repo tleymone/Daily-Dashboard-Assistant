@@ -33,7 +33,7 @@ def siri(*deliveries: dict) -> dict:
 
 
 class RoutesTest(unittest.IsolatedAsyncioTestCase):
-    async def test_config_exposes_only_the_supported_default_language(self):
+    async def test_config_falls_back_to_a_supported_default_language(self):
         transport = httpx.ASGITransport(app=app)
         for extra_env, expected in (
             ({}, "fr"),
@@ -46,7 +46,36 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
                 async with lifespan(app), httpx.AsyncClient(transport=transport) as client:
                     response = await client.get("http://dashboard/api/config")
                     self.assertEqual(response.status_code, 200)
-                    self.assertEqual(response.json(), {"default_language": expected})
+                    self.assertEqual(response.json()["default_language"], expected)
+
+    async def test_config_exposes_public_dashboard_defaults(self):
+        env = {
+            "PRIM_API_KEY": "test-key",
+            "DASHBOARD_DEFAULT_NAME": " Camille ",
+            "DASHBOARD_DEFAULT_THEME": " DARK ",
+            "DASHBOARD_DEFAULT_WIDGET_ORDER": " trains,unknown,trains,clock ",
+            "DASHBOARD_DEFAULT_HIDDEN_WIDGETS": " weather,unknown ",
+            "DASHBOARD_HOME_TRAIN_ROWS": "5",
+            "DASHBOARD_DEFAULT_TRAIN_ROWS": "9",
+        }
+        transport = httpx.ASGITransport(app=app)
+        with patch.dict(os.environ, env, clear=True):
+            async with lifespan(app), httpx.AsyncClient(transport=transport) as client:
+                response = await client.get("http://dashboard/api/config")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "default_language": "fr",
+                "default_name": "Camille",
+                "default_theme": "dark",
+                "default_widget_order": ["trains", "clock", "weather"],
+                "default_hidden_widgets": ["weather"],
+                "home_train_rows": 5,
+                "default_train_rows": 6,
+            },
+        )
 
     async def test_weather_city_can_be_configured_independently_of_the_station(self):
         for extra_env, city in (
@@ -82,6 +111,9 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         soon = (now + timedelta(minutes=5)).isoformat()
         later = (now + timedelta(minutes=6)).isoformat()
         north = visit("Paris Nord", later, soon, "2")
+        cancelled = visit("Mitry - Claye", soon)
+        cancelled["MonitoredVehicleJourney"]["MonitoredCall"]["DepartureStatus"] = "cancelled"
+        terminates_here = visit("Bourg-la-Reine", soon)
         calls = 0
 
         async def handler(request):
@@ -94,7 +126,15 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
                 200,
                 json=siri(
                     {"MonitoredStopVisit": [visit("Saint-Rémy", later), visit("Robinson", soon)]},
-                    {"MonitoredStopVisit": [north, north, visit("Paris Nord", now.isoformat())]},
+                    {
+                        "MonitoredStopVisit": [
+                            north,
+                            north,
+                            visit("Paris Nord", now.isoformat()),
+                            cancelled,
+                            terminates_here,
+                        ],
+                    },
                 ),
             )
 

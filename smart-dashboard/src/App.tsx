@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { TouchEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
   Check,
-  LayoutGrid,
+  House,
+  CloudSun,
+  TrainFront,
   Monitor,
   Moon,
   SlidersHorizontal,
@@ -14,14 +17,31 @@ import Departures from './components/Departures'
 import Weather from './components/Weather'
 import { isLanguage, languageNames, messages } from './i18n'
 import type { Language } from './i18n'
-import { defaultPreferences, rowOptions, themes, usePreferences } from './preferences'
+import { defaultPreferences, parsePreferences, rowOptions, themes, usePreferences } from './preferences'
 
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
+const pages = { home: House, weather: CloudSun, trains: TrainFront }
+const pageOrder = ['home', 'weather', 'trains'] as const
 
 export default function App() {
-  const [prefs, save] = usePreferences()
+  const [serverConfig, setServerConfig] = useState<Record<string, unknown>>({})
+  const [prefs, save, reset] = usePreferences({
+    ...defaultPreferences,
+    ...parsePreferences({
+      name: serverConfig.default_name,
+      theme: serverConfig.default_theme,
+      order: serverConfig.default_widget_order,
+      hidden: serverConfig.default_hidden_widgets,
+      rows: serverConfig.default_train_rows,
+    }),
+  })
   const [editing, setEditing] = useState(false)
-  const [defaultLanguage, setDefaultLanguage] = useState<Language>('fr')
+  const [page, setPage] = useState<keyof typeof pages>('home')
+  const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  const defaultLanguage: Language = isLanguage(serverConfig.default_language) ? serverConfig.default_language : 'fr'
+  const { home_train_rows: configuredHomeRows } = serverConfig
+  const homeRows = typeof configuredHomeRows === 'number' && Number.isInteger(configuredHomeRows) &&
+    configuredHomeRows >= 1 && configuredHomeRows <= 6 ? configuredHomeRows : 3
   const language = prefs.language ?? defaultLanguage
   const text = messages[language]
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id))
@@ -32,9 +52,9 @@ export default function App() {
       try {
         const response = await fetch('/api/config', { signal: controller.signal, cache: 'no-store' })
         if (!response.ok) return
-        const config: { default_language?: unknown } = await response.json()
-        if (!controller.signal.aborted && isLanguage(config.default_language)) {
-          setDefaultLanguage(config.default_language)
+        const config: unknown = await response.json()
+        if (!controller.signal.aborted && config && typeof config === 'object') {
+          setServerConfig(config as Record<string, unknown>)
         }
       } catch {
         // Keep the built-in default when the server configuration is unavailable.
@@ -52,16 +72,60 @@ export default function App() {
   function move(index: number, step: number) {
     const order = [...prefs.order]
     order.splice(index + step, 0, ...order.splice(index, 1))
-    save({ ...prefs, order })
+    save({ order })
+  }
+
+  function startSwipe(event: TouchEvent) {
+    swipeStart.current = null
+    if (editing || event.touches.length !== 1) return
+    if (event.target instanceof Element && event.target.closest('.hourly, button, input, select')) return
+
+    const { clientX: x, clientY: y } = event.touches[0]
+    swipeStart.current = { x, y }
+  }
+
+  function finishSwipe(event: TouchEvent) {
+    const start = swipeStart.current
+    swipeStart.current = null
+    if (!start || event.touches.length) return
+
+    const touch = event.changedTouches[0]
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return
+
+    const next = pageOrder[pageOrder.indexOf(page) + (dx < 0 ? 1 : -1)]
+    if (next) setPage(next)
   }
 
   return (
     <main data-theme={prefs.theme}>
       <div className="shell">
         <header>
-          <h1>
-            <LayoutGrid /> {text.title}
-          </h1>
+          <nav aria-label={text.title}>
+            {pageOrder.map((id) => {
+              const Icon = pages[id]
+              return (
+                <button key={id} aria-current={page === id ? 'page' : undefined}
+                  onClick={() => { setPage(id); setEditing(false) }}>
+                  <Icon />{id === 'home' ? text.home : text.widgets[id]}
+                </button>
+              )
+            })}
+          </nav>
+          <button className="edit" aria-expanded={editing} aria-label={editing ? text.done : text.edit}
+            onClick={() => setEditing(!editing)}>
+            {editing ? <Check /> : <SlidersHorizontal />}
+            <span>{editing ? text.done : text.edit}</span>
+          </button>
+        </header>
+        {editing && (
+          <section className="settings" aria-label={text.widgetSettings}>
+            <div>
+              <label>{text.name}
+                <input type="text" maxLength={24} value={prefs.name}
+                  onChange={(event) => save({ name: event.target.value })} />
+              </label>
           <div className="switch" role="group" aria-label={text.theme}>
             {themes.map((theme) => {
               const Icon = themeIcons[theme]
@@ -72,7 +136,7 @@ export default function App() {
                   title={label}
                   aria-label={label}
                   aria-pressed={prefs.theme === theme}
-                  onClick={() => save({ ...prefs, theme })}
+                  onClick={() => save({ theme })}
                 >
                   <Icon />
                 </button>
@@ -85,7 +149,7 @@ export default function App() {
             value={prefs.language ?? ''}
             onChange={(event) => {
               const value = event.target.value
-              save({ ...prefs, language: isLanguage(value) ? value : null })
+              save({ language: isLanguage(value) ? value : null })
             }}
           >
             <option value="">{text.serverDefault}</option>
@@ -96,13 +160,8 @@ export default function App() {
               {languageNames.fr}
             </option>
           </select>
-          <button className="edit" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-            {editing ? <Check /> : <SlidersHorizontal />}
-            {editing ? text.done : text.edit}
-          </button>
-        </header>
-        {editing && (
-          <section className="settings" aria-label={text.widgetSettings}>
+            </div>
+            <h2>{text.home}</h2>
             {prefs.order.map((id, index) => (
               <div key={id}>
                 <label>
@@ -111,7 +170,6 @@ export default function App() {
                     checked={!prefs.hidden.includes(id)}
                     onChange={(event) =>
                       save({
-                        ...prefs,
                         hidden: event.target.checked
                           ? prefs.hidden.filter((widget) => widget !== id)
                           : [...prefs.hidden, id],
@@ -141,30 +199,32 @@ export default function App() {
                 {text.trainsPerDirection}
                 <select
                   value={prefs.rows}
-                  onChange={(event) => save({ ...prefs, rows: Number(event.target.value) })}
+                  onChange={(event) => save({ rows: Number(event.target.value) })}
                 >
                   {rowOptions.map((rows) => (
                     <option key={rows}>{rows}</option>
                   ))}
                 </select>
               </label>
-              <button onClick={() => save({ ...defaultPreferences, language: prefs.language })}>
+              <button onClick={reset}>
                 {text.reset}
               </button>
             </div>
           </section>
         )}
-        <div className="grid">
-          {!visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
-          {visible.map((id, index) => {
-            if (id === 'trains') return <Departures key={id} rows={prefs.rows} language={language} />
+        <div
+          className={`grid ${page === 'home' ? 'overview' : 'detail'}`}
+          onTouchStart={startSwipe}
+          onTouchEnd={finishSwipe}
+          onTouchCancel={() => { swipeStart.current = null }}
+        >
+          {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
+          {(page === 'home' ? visible : [page]).map((id) => {
+            if (id === 'trains') return <Departures key={id} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
 
-            const paired = [visible[index - 1], visible[index + 1]].some(
-              (neighbor) => neighbor === 'clock' || neighbor === 'weather',
-            )
             return (
-              <section key={id} className={paired ? id : `${id} wide`}>
-                {id === 'weather' ? <Weather language={language} /> : <Clock language={language} />}
+              <section key={id} className={id}>
+                {id === 'weather' ? <Weather language={language} /> : <Clock language={language} name={prefs.name.trim()} />}
               </section>
             )
           })}

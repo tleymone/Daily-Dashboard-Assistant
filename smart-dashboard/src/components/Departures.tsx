@@ -44,11 +44,6 @@ function Row({
   const departureAt = Date.parse(train.time)
   const remaining = departureAt - now
   const status = train.status?.toLowerCase()
-  const cancelled =
-    status === 'cancelled' ||
-    status === 'canceled' ||
-    status === 'supprimé' ||
-    status === 'supprime'
   const walkMinutes = board.walk_minutes ?? 6
   const leaveAt = departureAt - (walkMinutes + (board.leave_buffer_minutes ?? 2)) * 60000
   const leaveIn = leaveAt - now
@@ -59,7 +54,7 @@ function Row({
         ? text.leaveBefore(time.format(leaveAt))
         : text.leaveAround(time.format(leaveAt))
   return (
-    <li className={cancelled ? 'cancelled' : undefined}>
+    <li>
       <time dateTime={train.time}>{time.format(departureAt)}</time>
       <div>
         {train.destination}
@@ -70,12 +65,8 @@ function Row({
         className={`leave ${leaveIn <= 0 ? 'leave-now' : leaveIn <= 5 * 60000 ? 'leave-soon' : 'leave-ready'}`}
         title={text.walkTime(walkMinutes)}
       >
-        {!cancelled && <small>{leaveLabel}</small>}
-        {cancelled
-          ? text.cancelled
-          : remaining < 60000
-            ? text.imminent
-            : `${Math.floor(remaining / 60000)} min`}
+        <small>{leaveLabel}</small>
+        {remaining < 60000 ? text.imminent : `${Math.floor(remaining / 60000)} min`}
       </strong>
     </li>
   )
@@ -88,7 +79,7 @@ export default function Departures({ rows, language }: { rows: number; language:
   const { data, at, failed, busy, refresh } = useFeed('/api/next_departures', nextRefresh)
   const upcoming = data?.departures.filter((t) => Date.parse(t.time) > now) ?? []
   return (
-    <section className="wide board">
+    <section className="board">
       <div className="heading">
         <b className="line">B</b>
         <div>
@@ -104,11 +95,11 @@ export default function Departures({ rows, language }: { rows: number; language:
           ? text.departuresUnavailable
           : !at
             ? text.loading
-            : ''}
+            : upcoming.length ? '' : text.noRerDepartures}
         {at &&
-          (failed ? ` · ${text.lastDepartureUpdate(time.format(at))}` : text.updated(time.format(at)))}
+          (failed ? ` · ${text.lastDepartureUpdate(time.format(at))}` : upcoming.length ? text.updated(time.format(at)) : '')}
       </p>
-      {data && (
+      {data && upcoming.length > 0 && (
         <div className="directions">
           {directions.map((dir) => {
             const trains = upcoming.filter((t) => (t.direction ?? 'unknown') === dir).slice(0, rows)

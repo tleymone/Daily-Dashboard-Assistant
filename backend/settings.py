@@ -3,13 +3,20 @@ from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
+WIDGETS = ("clock", "weather", "trains")
 
 
-def minutes_from_env(name: str, default: int, maximum: int) -> int:
+def integer_from_env(name: str, default: int, maximum: int, *, minimum: int = 0) -> int:
     try:
-        return max(0, min(maximum, int(os.getenv(name, str(default)))))
+        value = os.getenv(name, "").strip()
+        return max(minimum, min(maximum, int(value) if value else default))
     except ValueError as exc:
         raise ValueError(f"{name} must be an integer") from exc
+
+
+def widgets_from_env(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
+    values = os.getenv(name, ",".join(default)).split(",")
+    return tuple(dict.fromkeys(widget for value in values if (widget := value.strip()) in WIDGETS))
 
 
 @dataclass(frozen=True)
@@ -23,10 +30,18 @@ class Settings:
     walk_minutes: int = 6
     leave_buffer_minutes: int = 2
     default_language: str = "fr"
+    default_name: str = ""
+    default_theme: str = "auto"
+    default_widget_order: tuple[str, ...] = WIDGETS
+    default_hidden_widgets: tuple[str, ...] = ()
+    home_train_rows: int = 3
+    default_train_rows: int = 4
 
     @classmethod
     def from_env(cls) -> "Settings":
         language = os.getenv("DASHBOARD_DEFAULT_LANGUAGE", cls.default_language).strip().lower()
+        theme = os.getenv("DASHBOARD_DEFAULT_THEME", cls.default_theme).strip().lower()
+        order = widgets_from_env("DASHBOARD_DEFAULT_WIDGET_ORDER", cls.default_widget_order)
         return cls(
             station=os.getenv("TRANSPORT_STATION_NAME", cls.station).strip() or cls.station,
             weather_city=os.getenv("WEATHER_CITY", "").strip() or None,
@@ -40,9 +55,19 @@ class Settings:
                 ).split(",")
                 if name.strip()
             ),
-            walk_minutes=minutes_from_env("WALK_TO_STATION_MINUTES", cls.walk_minutes, 60),
-            leave_buffer_minutes=minutes_from_env(
+            walk_minutes=integer_from_env("WALK_TO_STATION_MINUTES", cls.walk_minutes, 60),
+            leave_buffer_minutes=integer_from_env(
                 "LEAVE_BUFFER_MINUTES", cls.leave_buffer_minutes, 30
             ),
             default_language=language if language in {"en", "fr"} else cls.default_language,
+            default_name=os.getenv("DASHBOARD_DEFAULT_NAME", "").strip()[:24],
+            default_theme=theme if theme in {"auto", "light", "dark"} else cls.default_theme,
+            default_widget_order=order + tuple(widget for widget in WIDGETS if widget not in order),
+            default_hidden_widgets=widgets_from_env("DASHBOARD_DEFAULT_HIDDEN_WIDGETS"),
+            home_train_rows=integer_from_env(
+                "DASHBOARD_HOME_TRAIN_ROWS", cls.home_train_rows, 6, minimum=1
+            ),
+            default_train_rows=integer_from_env(
+                "DASHBOARD_DEFAULT_TRAIN_ROWS", cls.default_train_rows, 6, minimum=3
+            ),
         )

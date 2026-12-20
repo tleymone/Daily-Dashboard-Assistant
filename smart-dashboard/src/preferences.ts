@@ -9,6 +9,7 @@ type Theme = (typeof themes)[number]
 export const rowOptions = [3, 4, 5, 6]
 
 interface Preferences {
+  name: string
   theme: Theme
   language: Language | null
   order: Widget[]
@@ -16,7 +17,10 @@ interface Preferences {
   rows: number
 }
 
+type PreferenceValues = Partial<Record<keyof Preferences, unknown>>
+
 export const defaultPreferences: Preferences = {
+  name: '',
   theme: 'auto',
   language: null,
   order: [...widgets],
@@ -34,44 +38,55 @@ function isTheme(value: unknown): value is Theme {
   return themes.some((theme) => theme === value)
 }
 
-function readPreferences(): Preferences {
+export function parsePreferences(values: PreferenceValues): Partial<Preferences> {
+  const { name, theme, language, order, hidden, rows } = values
+  const preferences: Partial<Preferences> = {}
+  if (typeof name === 'string') preferences.name = name.slice(0, 24)
+  if (isTheme(theme)) preferences.theme = theme
+  if (language === null || isLanguage(language)) preferences.language = language
+  if (Array.isArray(order) && order.length === widgets.length &&
+      new Set(order).size === widgets.length && order.every(isWidget)) {
+    preferences.order = order
+  }
+  if (Array.isArray(hidden)) preferences.hidden = hidden.filter(isWidget)
+  if (typeof rows === 'number' && rowOptions.includes(rows)) preferences.rows = rows
+  return preferences
+}
+
+function readPreferences(): Partial<Preferences> {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    if (!stored || typeof stored !== 'object') return defaultPreferences
+    if (!stored || typeof stored !== 'object') return {}
 
-    const storedPreferences = stored as Partial<Record<keyof Preferences, unknown>>
-    const { theme: storedTheme, language, order, hidden, rows } = storedPreferences
+    const storedPreferences = stored as PreferenceValues
+    const { theme: storedTheme } = storedPreferences
     // Migrate theme values from dashboards saved before localization.
     const theme =
       storedTheme === 'clair' ? 'light' : storedTheme === 'sombre' ? 'dark' : storedTheme
-    return {
-      theme: isTheme(theme) ? theme : defaultPreferences.theme,
-      language: isLanguage(language) ? language : null,
-      order:
-        Array.isArray(order) &&
-        order.every(isWidget) &&
-        new Set(order).size === widgets.length &&
-        order.length === widgets.length
-          ? order
-          : defaultPreferences.order,
-      hidden: Array.isArray(hidden) ? hidden.filter(isWidget) : defaultPreferences.hidden,
-      rows: typeof rows === 'number' && rowOptions.includes(rows) ? rows : defaultPreferences.rows,
-    }
+    return parsePreferences({ ...storedPreferences, theme })
   } catch {
-    return defaultPreferences
+    return {}
   }
 }
 
-export function usePreferences() {
-  const [preferences, setPreferences] = useState(readPreferences)
+export function usePreferences(defaults: Preferences) {
+  const [overrides, setOverrides] = useState(readPreferences)
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(preferences))
+      localStorage.setItem(storageKey, JSON.stringify(overrides))
     } catch {
       // The dashboard still works when storage is blocked.
     }
-  }, [preferences])
+  }, [overrides])
 
-  return [preferences, setPreferences] as const
+  function save(changes: Partial<Preferences>) {
+    setOverrides((previous) => ({ ...previous, ...changes }))
+  }
+
+  function reset() {
+    setOverrides(({ language }) => isLanguage(language) ? { language } : {})
+  }
+
+  return [{ ...defaults, ...overrides }, save, reset] as const
 }
