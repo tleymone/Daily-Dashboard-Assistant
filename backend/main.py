@@ -19,7 +19,7 @@ logger = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.from_env()
-    app.state.default_language = settings.default_language
+    app.state.settings = settings
     async with httpx.AsyncClient(timeout=httpx.Timeout(6, connect=3)) as client:
         app.state.weather = WeatherFeed(client, settings.weather_city or settings.station)
         app.state.transport = TransportFeed(client, settings)
@@ -47,8 +47,17 @@ async def get_weather(request: Request) -> Weather:
 
 
 @app.get("/api/config")
-async def get_config(request: Request) -> dict[str, str]:
-    return {"default_language": request.app.state.default_language}
+async def get_config(request: Request) -> dict[str, str | int | tuple[str, ...]]:
+    settings: Settings = request.app.state.settings
+    return {
+        "default_language": settings.default_language,
+        "default_name": settings.default_name,
+        "default_theme": settings.default_theme,
+        "default_widget_order": settings.default_widget_order,
+        "default_hidden_widgets": settings.default_hidden_widgets,
+        "home_train_rows": settings.home_train_rows,
+        "default_train_rows": settings.default_train_rows,
+    }
 
 
 @app.get("/api/next_departures")

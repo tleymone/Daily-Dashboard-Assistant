@@ -26,7 +26,15 @@ Open the dashboard at <http://localhost:8000>. By default, the port is published
 | `LEAVE_BUFFER_MINUTES` | `2` | Extra time to allow before departure, from 0 to 30 minutes. |
 | `DASHBOARD_PORT` | `8000` | Host port published by Compose. |
 | `DASHBOARD_DEFAULT_LANGUAGE` | `fr` | Default UI language (`fr` or `en`). Unset or unsupported values fall back to French. |
+| `DASHBOARD_DEFAULT_NAME` | empty | First name in the clock greeting, up to 24 characters. |
+| `DASHBOARD_DEFAULT_THEME` | `auto` | Default appearance: `auto` (system), `light`, or `dark`. |
+| `DASHBOARD_DEFAULT_WIDGET_ORDER` | `clock,weather,trains` | Comma-separated home widget order. Omitted widgets follow in their built-in order. |
+| `DASHBOARD_DEFAULT_HIDDEN_WIDGETS` | empty | Comma-separated home widgets to hide: `clock`, `weather`, or `trains`. |
+| `DASHBOARD_HOME_TRAIN_ROWS` | `3` | Maximum departures per direction on the home page (1–6). |
+| `DASHBOARD_DEFAULT_TRAIN_ROWS` | `4` | Default maximum departures per direction in the detailed RER B view (3–6). |
 | `DASHBOARD_BIND_ADDRESS` | `0.0.0.0` | Host address on which Compose publishes the port. |
+
+After changing `.env`, run `docker compose up -d` to apply the new configuration. Saved browser preferences override the corresponding server defaults. Use **Reset** to follow the server defaults again for all preferences except language; use **Server default** in the language selector to reset that choice.
 
 Run `docker compose ps` to check the service's health. `/health` checks that the server responds independently of PRIM and Open-Meteo. To troubleshoot an unavailable feed, check `docker compose logs --tail=100 dashboard` and the corresponding endpoint (`/api/next_departures` or `/api/weather`). The legacy `/api/rer_north` and `/api/rer_south` endpoints are deprecated but remain available.
 
