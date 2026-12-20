@@ -38,6 +38,18 @@ Run `docker compose ps` to check the service's health. `/health` checks that the
 - The browser refreshes departures based on the next train and refreshes weather every 20 minutes. The server shares cached results across requests for up to 60 seconds for trains and 10 minutes for weather. The refresh buttons also use these caches.
 - Returning to the tab or reconnecting triggers a refresh. If a refresh fails, the dashboard retries automatically and marks the last available data as stale. During a failure, weather data older than an hour is hidden.
 
+## Roadmap ideas
+
+Suggested priorities for the next iterations:
+
+1. **Frontend tests:** Simulate time passing and network outages to check departure expiry, stale data warnings, and recovery.
+2. **RER B alerts:** Show disruptions and planned works affecting the selected station, with expected recovery times when available through PRIM.
+3. **Rain on the way to the station:** Highlight the chance of rain during the walk to the next reachable train.
+4. **Favorite stations:** Switch between home and work in the dashboard, with a separate walking time for each station.
+5. **Wall display mode:** Enlarge the clock and next departures, hide controls, and dim the screen at night.
+
+Later, explore additional widgets such as a calendar, air quality, nearby Vélib' availability, or a Home Assistant integration.
+
 ## Develop locally
 
 Requirements: Python 3.12 and either Node 22 LTS (22.13 or later) or Node 24 LTS. If you use `nvm`, `nvm install` reads `.nvmrc`.
