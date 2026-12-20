@@ -11,6 +11,7 @@ interface Train {
   direction: Direction
   status: string | null
   time: string
+  platform?: string | null
 }
 interface Board {
   station: string
@@ -62,6 +63,7 @@ function Row({
       <time dateTime={train.time}>{time.format(departureAt)}</time>
       <div>
         {train.destination}
+        {train.platform && <small>{text.platform(train.platform)}</small>}
         {status === 'delayed' && <small className="warning">{text.delayed}</small>}
       </div>
       <strong

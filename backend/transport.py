@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 import httpx
-from pydantic import AliasPath, AwareDatetime, BaseModel, Field, ValidationError
+from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, Field, ValidationError
 
 from .feeds import FeedCache, ProviderError, fetch_json, station_key
 from .settings import PARIS, Settings
@@ -60,6 +60,7 @@ class Departure(BaseModel):
     destination: str
     direction: Direction
     status: str
+    platform: str | None = None
 
 
 class Board(BaseModel):
@@ -86,6 +87,13 @@ class _Call(BaseModel):
     departure: str | None = Field(None, alias="ExpectedDepartureTime")
     arrival: str | None = Field(None, alias="ExpectedArrivalTime")
     status: str | None = Field(None, alias="DepartureStatus")
+    platform: str | None = Field(
+        None,
+        validation_alias=AliasChoices(
+            AliasPath("DeparturePlatformName", "value"),
+            AliasPath("DeparturePlatformName", 0, "value"),
+        ),
+    )
 
 
 class _Journey(BaseModel):
@@ -209,6 +217,7 @@ class TransportFeed:
                 destination=destination,
                 direction=_direction(self._origin, destination),
                 status=status,
+                platform=call.platform,
             )
 
         departures = [
