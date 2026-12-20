@@ -28,8 +28,10 @@ Open the dashboard at <http://localhost:8000>. By default, the port is published
 | `DASHBOARD_DEFAULT_LANGUAGE` | `fr` | Default UI language (`fr` or `en`). Unset or unsupported values fall back to French. |
 | `DASHBOARD_DEFAULT_NAME` | empty | First name in the clock greeting, up to 24 characters. |
 | `DASHBOARD_DEFAULT_THEME` | `auto` | Default appearance: `auto` (system), `light`, or `dark`. |
-| `DASHBOARD_DEFAULT_WIDGET_ORDER` | `clock,weather,trains` | Comma-separated home widget order. Omitted widgets follow in their built-in order. |
-| `DASHBOARD_DEFAULT_HIDDEN_WIDGETS` | empty | Comma-separated home widgets to hide: `clock`, `weather`, or `trains`. |
+| `DASHBOARD_DEFAULT_WIDGET_ORDER` | `clock,weather,trains,notes` | Comma-separated home widget order. Omitted widgets follow in their built-in order. |
+| `DASHBOARD_DEFAULT_HIDDEN_WIDGETS` | empty | Comma-separated home widgets to hide: `clock`, `weather`, `trains`, or `notes`. |
+| `NOTES_WRITE_KEY` | empty | Secret for adding notes via the API. |
+| `NOTES_DISPLAY_KEY` | empty | Separate secret for reading and deleting shared notes. |
 | `DASHBOARD_HOME_TRAIN_ROWS` | `3` | Maximum departures per direction on the home page (1–6). |
 | `DASHBOARD_DEFAULT_TRAIN_ROWS` | `4` | Default maximum departures per direction in the detailed RER B view (3–6). |
 | `DASHBOARD_BIND_ADDRESS` | `0.0.0.0` | Host address on which Compose publishes the port. |
@@ -46,6 +48,23 @@ Run `docker compose ps` to check the service's health. `/health` checks that the
 - The browser refreshes departures based on the next train and refreshes weather every 20 minutes. The server shares cached results across requests for up to 60 seconds for trains and 10 minutes for weather. The refresh buttons also use these caches.
 - Returning to the tab or reconnecting triggers a refresh. If a refresh fails, the dashboard retries automatically and marks the last available data as stale. During a failure, weather data older than an hour is hidden.
 
+### Shared notes
+
+Set both keys in `.env` to distinct random values (run `openssl rand -hex 32` twice), then run `docker compose up -d --build`. Missing or identical keys disable notes. Use HTTPS outside localhost. Enter `NOTES_DISPLAY_KEY` once per trusted browser. The browser saves it in local storage; use the lock button to forget it. Rotate the key on the server to revoke access.
+
+To add a note, export `NOTES_WRITE_KEY` in the sending shell and run:
+
+```sh
+curl -fsS http://localhost:8000/api/notes \
+  -H "X-Notes-Key: $NOTES_WRITE_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Take out the trash"}'
+```
+
+`POST /api/notes` accepts 1–500 characters after trimming and returns the saved note (`id`, `text`, `created_at`) with status 201. Use the display key in the same header for `GET /api/notes` (newest first) and `DELETE /api/notes/{id}` (204). The widget refreshes every 15 seconds while visible. Confirming deletion removes the note for everyone.
+
+SQLite stores notes in `data/notes.sqlite3` under the working directory. Compose mounts the `notes` volume at `/app/data`. Rebuilding preserves notes; `docker compose down -v` deletes the volume.
+
 ## Roadmap ideas
 
 Suggested priorities for the next iterations:
@@ -54,7 +73,7 @@ Suggested priorities for the next iterations:
 2. **RER B alerts:** Show disruptions and planned works affecting the selected station, with expected recovery times when available through PRIM.
 3. **Rain on the way to the station:** Highlight the chance of rain during the walk to the next reachable train.
 4. **Favorite stations:** Switch between home and work in the dashboard, with a separate walking time for each station.
-5. **Wall display mode:** Enlarge the clock and next departures, hide controls, and dim the screen at night.
+5. **Dedicated wall display mode:** Add a fullscreen touchscreen layout with simplified controls and optional night dimming. The dashboard already scales up and uses the available width on large screens.
 
 Later, explore additional widgets such as a calendar, air quality, nearby Vélib' availability, or a Home Assistant integration.
 

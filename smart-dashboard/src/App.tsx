@@ -13,6 +13,7 @@ import {
   Sun,
 } from 'lucide-react'
 import Clock from './components/Clock'
+import Notes from './components/Notes'
 import Departures from './components/Departures'
 import Weather from './components/Weather'
 import { isLanguage, languageNames, messages } from './i18n'
@@ -44,7 +45,8 @@ export default function App() {
     configuredHomeRows >= 1 && configuredHomeRows <= 6 ? configuredHomeRows : 3
   const language = prefs.language ?? defaultLanguage
   const text = messages[language]
-  const visible = prefs.order.filter((id) => !prefs.hidden.includes(id))
+  const available = prefs.order.filter((id) => id !== 'notes' || serverConfig.notes_enabled === true)
+  const visible = available.filter((id) => !prefs.hidden.includes(id))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,7 +73,10 @@ export default function App() {
 
   function move(index: number, step: number) {
     const order = [...prefs.order]
-    order.splice(index + step, 0, ...order.splice(index, 1))
+    const current = available[index]
+    const neighbor = available[index + step]
+    order[prefs.order.indexOf(current)] = neighbor
+    order[prefs.order.indexOf(neighbor)] = current
     save({ order })
   }
 
@@ -162,7 +167,7 @@ export default function App() {
           </select>
             </div>
             <h2>{text.home}</h2>
-            {prefs.order.map((id, index) => (
+            {available.map((id, index) => (
               <div key={id}>
                 <label>
                   <input
@@ -187,7 +192,7 @@ export default function App() {
                 </button>
                 <button
                   title={text.moveDown(text.widgets[id])}
-                  disabled={index === prefs.order.length - 1}
+                  disabled={index === available.length - 1}
                   onClick={() => move(index, 1)}
                 >
                   <ArrowDown />
@@ -220,6 +225,7 @@ export default function App() {
         >
           {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
           {(page === 'home' ? visible : [page]).map((id) => {
+            if (id === 'notes') return <Notes key={id} language={language} />
             if (id === 'trains') return <Departures key={id} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
 
             return (

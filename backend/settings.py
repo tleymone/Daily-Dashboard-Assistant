@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
-WIDGETS = ("clock", "weather", "trains")
+WIDGETS = ("clock", "weather", "trains", "notes")
 
 
 def integer_from_env(name: str, default: int, maximum: int, *, minimum: int = 0) -> int:
@@ -24,6 +24,9 @@ class Settings:
     station: str = "Bourg-la-Reine"
     weather_city: str | None = None
     prim_api_key: str = field(default="", repr=False)
+    notes_write_key: str = field(default="", repr=False)
+    notes_display_key: str = field(default="", repr=False)
+
     stop_area_id: str = "43097"
     line_ref: str = "STIF:Line::C01743:"
     excluded_destinations: tuple[str, ...] = ("Robinson",)
@@ -37,6 +40,14 @@ class Settings:
     home_train_rows: int = 3
     default_train_rows: int = 4
 
+    @property
+    def notes_enabled(self) -> bool:
+        return bool(
+            self.notes_write_key
+            and self.notes_display_key
+            and self.notes_write_key != self.notes_display_key
+        )
+
     @classmethod
     def from_env(cls) -> "Settings":
         language = os.getenv("DASHBOARD_DEFAULT_LANGUAGE", cls.default_language).strip().lower()
@@ -46,6 +57,8 @@ class Settings:
             station=os.getenv("TRANSPORT_STATION_NAME", cls.station).strip() or cls.station,
             weather_city=os.getenv("WEATHER_CITY", "").strip() or None,
             prim_api_key=os.getenv("PRIM_API_KEY", "").strip(),
+            notes_write_key=os.getenv("NOTES_WRITE_KEY", "").strip(),
+            notes_display_key=os.getenv("NOTES_DISPLAY_KEY", "").strip(),
             stop_area_id=os.getenv("RER_B_STOP_AREA_ID", cls.stop_area_id).strip(),
             line_ref=os.getenv("RER_B_LINE_REF", cls.line_ref).strip(),
             excluded_destinations=tuple(

@@ -2,6 +2,8 @@ import asyncio
 import os
 import unittest
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import ANY, patch
 
 import httpx
@@ -33,6 +35,40 @@ def siri(*deliveries: dict) -> dict:
 
 
 class RoutesTest(unittest.IsolatedAsyncioTestCase):
+    async def test_shared_notes(self):
+        env = {"NOTES_WRITE_KEY": "writer", "NOTES_DISPLAY_KEY": "screen"}
+        write = {"X-Notes-Key": "writer"}
+        display = {"X-Notes-Key": "screen"}
+        url = "/api/notes"
+        with (
+            TemporaryDirectory() as folder,
+            patch("backend.notes.DATABASE", Path(folder) / "notes.db"),
+            patch.dict(os.environ, env, clear=True),
+        ):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://dashboard"
+            ) as client:
+                async with lifespan(app):
+                    self.assertIs((await client.get("/api/config")).json()["notes_enabled"], True)
+                    for headers in ({}, write):
+                        self.assertEqual((await client.get(url, headers=headers)).status_code, 403)
+                    for text in ("   ", "a" * 501):
+                        result = await client.post(url, headers=write, json={"text": text})
+                        self.assertEqual(result.status_code, 422)
+                    body = {"text": "  Laundry 🧺  "}
+                    result = await client.post(url, headers=display, json=body)
+                    self.assertEqual(result.status_code, 403)
+                    result = await client.post(url, headers=write, json=body)
+                    self.assertEqual(result.status_code, 201)
+                    note = result.json()
+                    self.assertEqual(note["text"], "Laundry 🧺")
+                async with lifespan(app):
+                    self.assertEqual((await client.get(url, headers=display)).json(), [note])
+                    item = f"{url}/{note['id']}"
+                    self.assertEqual((await client.delete(item, headers=write)).status_code, 403)
+                    self.assertEqual((await client.delete(item, headers=display)).status_code, 204)
+                    self.assertEqual((await client.get(url, headers=display)).json(), [])
+
     async def test_config_falls_back_to_a_supported_default_language(self):
         transport = httpx.ASGITransport(app=app)
         for extra_env, expected in (
@@ -70,7 +106,8 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
                 "default_language": "fr",
                 "default_name": "Camille",
                 "default_theme": "dark",
-                "default_widget_order": ["trains", "clock", "weather"],
+                "notes_enabled": False,
+                "default_widget_order": ["trains", "clock", "weather", "notes"],
                 "default_hidden_widgets": ["weather"],
                 "home_train_rows": 5,
                 "default_train_rows": 6,

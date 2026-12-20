@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .feeds import ProviderError
+from .notes import router
 from .settings import Settings
 from .transport import Board, LegacyBoard, TransportFeed
 from .weather import Weather, WeatherFeed
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Smart Dashboard", lifespan=lifespan)
+app.include_router(router)
 
 
 @app.exception_handler(ProviderError)
@@ -47,9 +49,10 @@ async def get_weather(request: Request) -> Weather:
 
 
 @app.get("/api/config")
-async def get_config(request: Request) -> dict[str, str | int | tuple[str, ...]]:
+async def get_config(request: Request) -> dict[str, str | int | bool | tuple[str, ...]]:
     settings: Settings = request.app.state.settings
     return {
+        "notes_enabled": settings.notes_enabled,
         "default_language": settings.default_language,
         "default_name": settings.default_name,
         "default_theme": settings.default_theme,
