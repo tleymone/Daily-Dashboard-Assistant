@@ -1,4 +1,4 @@
-import { MapPin, RefreshCw, Wind } from 'lucide-react'
+import { Droplets, MapPin, RefreshCw, Wind } from 'lucide-react'
 import { formats, messages } from '../i18n'
 import type { Language, Messages } from '../i18n'
 import { useFeed } from '../useFeed'
@@ -14,6 +14,14 @@ import snow from '@meteocons/svg/monochrome/snow.svg'
 import thunderstorm from '@meteocons/svg/monochrome/thunderstorms.svg'
 import showers from '@meteocons/svg/monochrome/overcast-rain.svg'
 
+interface Hour {
+  time: string
+  temperature: number
+  precipitation_probability: number | null
+  weather_code?: number | null
+  is_day?: number | null
+}
+
 interface Forecast {
   city: string
   current_temp: number
@@ -21,7 +29,9 @@ interface Forecast {
   wind_speed: number | null
   weather_code: number
   is_day: number
-  next_hours: { time: string; temperature: number; precipitation_probability: number | null }[]
+  next_hours: Hour[]
+  morning: Hour | null
+  evening: Hour | null
 }
 function interval(data: Forecast) {
   if (!Number.isFinite(data.current_temp) || !Number.isFinite(data.weather_code)) {
@@ -46,7 +56,7 @@ function condition(code: number, day: boolean): [keyof Messages['conditions'], s
 
 export default function Weather({ language }: { language: Language }) {
   const text = messages[language]
-  const { number, dateTime } = formats[language]
+  const { number, dateTime, forecastDate } = formats[language]
   const { data, at, failed, busy, refresh } = useFeed('/api/weather', interval, 60 * 60 * 1000)
   const [label, icon] = condition(data?.weather_code ?? 100, data?.is_day === 1)
   return (
@@ -56,7 +66,7 @@ export default function Weather({ language }: { language: Language }) {
           <MapPin />
           {data?.city || text.widgets.weather}
         </h2>
-        <button title={text.refreshWeather} disabled={busy} onClick={refresh}>
+        <button title={text.refreshWeather} aria-label={text.refreshWeather} disabled={busy} onClick={refresh}>
           <RefreshCw />
         </button>
       </div>
@@ -75,15 +85,48 @@ export default function Weather({ language }: { language: Language }) {
               </span>
             )}
           </div>
-          <div className="hourly" aria-label={text.hourlyForecast}>
+          <div className="weather-periods">
+            {([['morning', data.morning], ['evening', data.evening]] as const).map(([period, hour]) => {
+              if (!hour) return null
+              const [forecastLabel, forecastIcon] = condition(
+                hour.weather_code ?? 100,
+                hour.is_day == null ? period === 'morning' : hour.is_day === 1,
+              )
+              return (
+                <div key={period} className="weather-period">
+                  <img className="weather-icon" src={forecastIcon} alt={text.conditions[forecastLabel]} />
+                  <span>
+                    <b>{text[period]}</b>
+                    <small>{forecastDate.format(new Date(`${hour.time.slice(0, 10)}T12:00:00Z`))} · {hour.time.slice(11, 16)}</small>
+                    {hour.precipitation_probability != null && (
+                      <small className="hourly-rain">
+                        <Droplets aria-hidden="true" />
+                        <span className="precipitation-label">{text.precipitation} : </span>
+                        {number.format(hour.precipitation_probability)}%
+                      </small>
+                    )}
+                  </span>
+                  <b>{number.format(hour.temperature)}°</b>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hourly-heading">
+            <h3>{text.hourlyForecast}</h3>
+          </div>
+          <div className="hourly" role="region" tabIndex={0} aria-label={text.hourlyForecast}>
             {data.next_hours?.map((hour) => (
               <div key={hour.time}>
-                <time dateTime={hour.time}>{hour.time.slice(11, 16)}</time>
-                <b>{Math.round(hour.temperature)}°</b>
-                <small>
+                <time dateTime={hour.time}>
+                  <small>{forecastDate.format(new Date(`${hour.time.slice(0, 10)}T12:00:00Z`))}</small>
+                  {hour.time.slice(11, 16)}
+                </time>
+                <b>{number.format(Math.round(hour.temperature))}°</b>
+                <small className="hourly-rain" aria-label={`${text.precipitation} : ${hour.precipitation_probability == null ? '—' : `${number.format(hour.precipitation_probability)}%`}`}>
+                  <Droplets aria-hidden="true" />
                   {hour.precipitation_probability == null
                     ? '—'
-                    : `${hour.precipitation_probability}%`}
+                    : `${number.format(hour.precipitation_probability)}%`}
                 </small>
               </div>
             ))}

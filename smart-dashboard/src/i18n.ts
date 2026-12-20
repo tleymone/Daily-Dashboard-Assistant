@@ -40,6 +40,10 @@ const english = {
   refreshWeather: 'Refresh weather',
   feelsLike: (temperature: string) => `Feels like ${temperature}°`,
   hourlyForecast: 'Hourly forecast',
+  swipeForecast: 'Swipe for more',
+  precipitation: 'Chance of precipitation',
+  morning: 'Morning',
+  evening: 'Evening',
   weatherUnavailable: 'Weather unavailable',
   lastWeatherUpdate: (time: string) => `Last update: ${time}`,
   conditions: {
@@ -95,6 +99,10 @@ export const messages: Record<Language, Messages> = {
     refreshWeather: 'Actualiser la météo',
     feelsLike: (temperature) => `Ressenti ${temperature}°`,
     hourlyForecast: 'Prévisions des prochaines heures',
+    swipeForecast: 'Glisser pour voir la suite',
+    precipitation: 'Probabilité de précipitations',
+    morning: 'Matin',
+    evening: 'Soir',
     weatherUnavailable: 'Météo indisponible',
     lastWeatherUpdate: (time) => `Relevé du ${time}`,
     conditions: {
@@ -120,6 +128,7 @@ function createFormats(locale: string) {
     time: new Intl.DateTimeFormat(locale, { ...parisTime, timeStyle: 'short' }),
     clock: new Intl.DateTimeFormat(locale, { ...parisTime, timeStyle: 'medium' }),
     dateTime: new Intl.DateTimeFormat(locale, { ...parisTime, dateStyle: 'short', timeStyle: 'short' }),
+    forecastDate: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' }),
     number: new Intl.NumberFormat(locale),
   }
 }

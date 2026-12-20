@@ -154,6 +154,47 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
 
 
 class WeatherTest(unittest.IsolatedAsyncioTestCase):
+    async def test_upcoming_hours_and_next_morning_and_evening(self):
+        start = datetime(2026, 12, 19)
+        times = [
+            (start + timedelta(hours=hour)).isoformat(timespec="minutes") for hour in range(48)
+        ]
+
+        def handler(request):
+            if request.url.path.endswith("/search"):
+                return httpx.Response(
+                    200,
+                    json={"results": [{"name": "Massy", "latitude": 48.7, "longitude": 2.3}]},
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "current": {
+                        "time": "2026-12-19T19:15",
+                        "temperature_2m": 10,
+                        "weather_code": 0,
+                        "is_day": 0,
+                    },
+                    "hourly": {
+                        "time": times,
+                        "temperature_2m": list(range(48)),
+                        "precipitation_probability": [20] * 48,
+                        "weather_code": [61 if hour == 42 else 0 for hour in range(48)],
+                        "is_day": [int(8 <= hour % 24 < 18) for hour in range(48)],
+                    },
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            data = await WeatherFeed(client, "Massy").get()
+        self.assertEqual(len(data.next_hours), 24)
+        self.assertEqual(data.next_hours[0].time, "2026-12-19T20:00")
+        self.assertEqual(data.next_hours[-1].time, "2026-12-20T19:00")
+        self.assertEqual(data.morning.time, "2026-12-20T08:00")
+        self.assertEqual(data.evening.time, "2026-12-20T18:00")
+        self.assertEqual((data.morning.weather_code, data.morning.is_day), (0, 1))
+        self.assertEqual((data.evening.weather_code, data.evening.is_day), (61, 0))
+
     async def test_forecast_crosses_midnight_and_tolerates_missing_optional_values(self):
         def handler(request):
             if request.url.path.endswith("/search"):
