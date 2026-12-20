@@ -13,14 +13,16 @@ from backend.transport import TransportFeed
 from backend.weather import WeatherFeed
 
 
-def visit(destination: str, arrival: str, departure: str | None = None, platform: str | None = None) -> dict:
+def visit(
+    destination: str, arrival: str, departure: str | None = None, platform: str | None = None
+) -> dict:
     return {
         "MonitoredVehicleJourney": {
             "MonitoredCall": {
                 "DestinationDisplay": [{"value": destination}],
                 "ExpectedArrivalTime": arrival,
                 "ExpectedDepartureTime": departure,
-                "DeparturePlatformName": [{"value": platform}] if platform else None,
+                "DeparturePlatformName": {"value": platform} if platform else None,
             },
         },
     }
