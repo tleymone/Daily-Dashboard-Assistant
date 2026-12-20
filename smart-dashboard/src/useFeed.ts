@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge = Infinity) {
+export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge = Infinity, headers?: HeadersInit) {
   const [snapshot, setSnapshot] = useState<{ data: T; at: number }>()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -20,16 +20,16 @@ export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge 
       const timeout = window.setTimeout(() => request.abort(), 15000)
       setBusy(true)
       try {
-        const response = await fetch(url, { signal: request.signal, cache: 'no-store' })
+        const response = await fetch(url, { signal: request.signal, cache: 'no-store', headers, redirect: 'error' })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const data: T = await response.json()
-        if (disposed) return
+        if (disposed || request !== active) return
         timer = window.setTimeout(load, delay(data))
         setSnapshot({ data, at: Date.now() })
         setFailed(false)
         retry = 15000
       } catch {
-        if (disposed) return
+        if (disposed || request !== active) return
         const oldestAccepted = Date.now() - maxStaleAge
         setSnapshot((previous) => (previous && previous.at > oldestAccepted ? previous : undefined))
         setFailed(true)
@@ -37,12 +37,18 @@ export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge 
         retry = Math.min(120000, retry * 2)
       } finally {
         window.clearTimeout(timeout)
-        active = undefined
-        if (!disposed) setBusy(false)
+        if (active === request) {
+          active = undefined
+          if (!disposed) setBusy(false)
+        }
       }
     }
 
-    refresh.current = load
+    refresh.current = () => {
+      active?.abort()
+      active = undefined
+      void load()
+    }
     timer = window.setTimeout(load, 0)
     document.addEventListener('visibilitychange', load)
     window.addEventListener('online', load)
@@ -54,6 +60,6 @@ export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge 
       document.removeEventListener('visibilitychange', load)
       window.removeEventListener('online', load)
     }
-  }, [url, delay, maxStaleAge])
+  }, [url, delay, maxStaleAge, headers])
   return { ...snapshot, failed, busy, refresh: () => refresh.current() }
 }

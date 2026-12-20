@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isLanguage } from './i18n'
 import type { Language } from './i18n'
 
-const widgets = ['clock', 'weather', 'trains'] as const
+const widgets = ['clock', 'weather', 'trains', 'notes'] as const
 type Widget = (typeof widgets)[number]
 export const themes = ['auto', 'light', 'dark'] as const
 type Theme = (typeof themes)[number]
@@ -44,9 +44,8 @@ export function parsePreferences(values: PreferenceValues): Partial<Preferences>
   if (typeof name === 'string') preferences.name = name.slice(0, 24)
   if (isTheme(theme)) preferences.theme = theme
   if (language === null || isLanguage(language)) preferences.language = language
-  if (Array.isArray(order) && order.length === widgets.length &&
-      new Set(order).size === widgets.length && order.every(isWidget)) {
-    preferences.order = order
+  if (Array.isArray(order) && new Set(order).size === order.length && order.every(isWidget)) {
+    preferences.order = [...order, ...widgets.filter((id) => !order.includes(id))]
   }
   if (Array.isArray(hidden)) preferences.hidden = hidden.filter(isWidget)
   if (typeof rows === 'number' && rowOptions.includes(rows)) preferences.rows = rows

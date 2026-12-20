@@ -1,11 +1,15 @@
 services:
   dashboard:
     build: .
+    volumes:
+      - notes:/app/data
     ports:
       - "${DASHBOARD_BIND_ADDRESS:-0.0.0.0}:${DASHBOARD_PORT:-8000}:8000"
     environment:
       DASHBOARD_DEFAULT_LANGUAGE: "${DASHBOARD_DEFAULT_LANGUAGE:-fr}"
       DASHBOARD_DEFAULT_NAME:
+      NOTES_WRITE_KEY:
+      NOTES_DISPLAY_KEY:
       DASHBOARD_DEFAULT_THEME:
       DASHBOARD_DEFAULT_WIDGET_ORDER:
       DASHBOARD_DEFAULT_HIDDEN_WIDGETS:
@@ -20,3 +24,6 @@ services:
       WALK_TO_STATION_MINUTES:
       LEAVE_BUFFER_MINUTES:
     restart: unless-stopped
+
+volumes:
+  notes:

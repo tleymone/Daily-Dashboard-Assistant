@@ -14,6 +14,7 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/*.py ./backend/
 COPY --from=frontend /app/dist ./backend/frontend
+RUN install -d -o 10001 -g 10001 /app/data
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
