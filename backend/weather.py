@@ -11,6 +11,8 @@ class Hour(BaseModel):
     time: str
     temperature: FiniteFloat
     precipitation_probability: int | None
+    weather_code: int | None = None
+    is_day: int | None = None
 
 
 class Weather(BaseModel):
@@ -21,6 +23,8 @@ class Weather(BaseModel):
     is_day: int
     weather_code: int
     next_hours: list[Hour]
+    morning: Hour | None = None
+    evening: Hour | None = None
 
 
 class _Place(BaseModel):
@@ -46,6 +50,8 @@ class _Hourly(BaseModel):
     time: list[str]
     temperature_2m: list[FiniteFloat | None]
     precipitation_probability: list[int | None] = Field(default_factory=list)
+    weather_code: list[int | None] = Field(default_factory=list)
+    is_day: list[int | None] = Field(default_factory=list)
 
 
 class _Forecast(BaseModel):
@@ -95,7 +101,7 @@ class WeatherFeed:
                     "latitude": place.latitude,
                     "longitude": place.longitude,
                     "current": "temperature_2m,is_day,weather_code,apparent_temperature,wind_speed_10m",
-                    "hourly": "temperature_2m,precipitation_probability",
+                    "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
                     "forecast_days": 2,
                     "timezone": PARIS.key,
                 },
@@ -105,22 +111,24 @@ class WeatherFeed:
             raise ProviderError(PROVIDER, "Invalid weather forecast") from exc
 
         current, hourly = forecast.current, forecast.hourly
-        next_hours = []
+        upcoming = []
         for index, (time, temperature) in enumerate(zip(hourly.time, hourly.temperature_2m)):
             if time <= current.time or temperature is None:
                 continue
             probability = hourly.precipitation_probability
-            next_hours.append(
+            upcoming.append(
                 Hour(
                     time=time,
                     temperature=temperature,
                     precipitation_probability=probability[index]
                     if index < len(probability)
                     else None,
+                    weather_code=hourly.weather_code[index]
+                    if index < len(hourly.weather_code)
+                    else None,
+                    is_day=hourly.is_day[index] if index < len(hourly.is_day) else None,
                 )
             )
-            if len(next_hours) == 4:
-                break
 
         return Weather(
             city=place.name,
@@ -129,5 +137,7 @@ class WeatherFeed:
             wind_speed=current.wind_speed_10m,
             is_day=current.is_day,
             weather_code=current.weather_code,
-            next_hours=next_hours,
+            next_hours=upcoming[:24],
+            morning=next((hour for hour in upcoming if hour.time[11:16] == "08:00"), None),
+            evening=next((hour for hour in upcoming if hour.time[11:16] == "18:00"), None),
         ), 600
