@@ -13,13 +13,14 @@ from backend.transport import TransportFeed
 from backend.weather import WeatherFeed
 
 
-def visit(destination: str, arrival: str, departure: str | None = None) -> dict:
+def visit(destination: str, arrival: str, departure: str | None = None, platform: str | None = None) -> dict:
     return {
         "MonitoredVehicleJourney": {
             "MonitoredCall": {
                 "DestinationDisplay": [{"value": destination}],
                 "ExpectedArrivalTime": arrival,
                 "ExpectedDepartureTime": departure,
+                "DeparturePlatformName": [{"value": platform}] if platform else None,
             },
         },
     }
@@ -78,7 +79,7 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         now = datetime.now(UTC)
         soon = (now + timedelta(minutes=5)).isoformat()
         later = (now + timedelta(minutes=6)).isoformat()
-        north = visit("Paris Nord", later, soon)
+        north = visit("Paris Nord", later, soon, "2")
         calls = 0
 
         async def handler(request):
@@ -108,6 +109,7 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
             first.departures[0].time.timestamp(), int(datetime.fromisoformat(soon).timestamp())
         )
         self.assertIsNotNone(first.departures[0].time.utcoffset())
+        self.assertEqual(first.departures[0].platform, "2")
 
     async def test_legacy_and_empty_responses_keep_their_contract(self):
         def handler(request):

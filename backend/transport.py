@@ -60,6 +60,7 @@ class Departure(BaseModel):
     destination: str
     direction: Direction
     status: str
+    platform: str | None = None
 
 
 class Board(BaseModel):
@@ -86,6 +87,9 @@ class _Call(BaseModel):
     departure: str | None = Field(None, alias="ExpectedDepartureTime")
     arrival: str | None = Field(None, alias="ExpectedArrivalTime")
     status: str | None = Field(None, alias="DepartureStatus")
+    platform: str | None = Field(
+        None, validation_alias=AliasPath("DeparturePlatformName", 0, "value")
+    )
 
 
 class _Journey(BaseModel):
@@ -209,6 +213,7 @@ class TransportFeed:
                 destination=destination,
                 direction=_direction(self._origin, destination),
                 status=status,
+                platform=call.platform,
             )
 
         departures = [
