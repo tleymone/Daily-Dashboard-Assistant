@@ -21,6 +21,9 @@ def widgets_from_env(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...
 
 @dataclass(frozen=True)
 class Settings:
+    calendar_urls: tuple[str, ...] = field(default=(), repr=False)
+    calendar_accounts: tuple[str, ...] = field(default=(), repr=False)
+    calendar_display_key: str = field(default="", repr=False)
     station: str = "Bourg-la-Reine"
     weather_city: str | None = None
     prim_api_key: str = field(default="", repr=False)
@@ -54,6 +57,11 @@ class Settings:
         theme = os.getenv("DASHBOARD_DEFAULT_THEME", cls.default_theme).strip().lower()
         order = widgets_from_env("DASHBOARD_DEFAULT_WIDGET_ORDER", cls.default_widget_order)
         return cls(
+            calendar_urls=tuple(os.getenv("CALENDAR_URLS", "").split()),
+            calendar_accounts=tuple(
+                value.strip() for value in os.getenv("CALENDAR_ACCOUNTS", "").split(",")
+            ),
+            calendar_display_key=os.getenv("CALENDAR_DISPLAY_KEY", "").strip(),
             station=os.getenv("TRANSPORT_STATION_NAME", cls.station).strip() or cls.station,
             weather_city=os.getenv("WEATHER_CITY", "").strip() or None,
             prim_api_key=os.getenv("PRIM_API_KEY", "").strip(),

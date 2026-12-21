@@ -2,12 +2,14 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from secrets import compare_digest
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .calendar import Agenda, CalendarFeed
 from .feeds import ProviderError
 from .notes import router
 from .settings import Settings
@@ -24,6 +26,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient(timeout=httpx.Timeout(6, connect=3)) as client:
         app.state.weather = WeatherFeed(client, settings.weather_city or settings.station)
         app.state.transport = TransportFeed(client, settings)
+        app.state.calendar = CalendarFeed(
+            client, settings.calendar_urls, settings.calendar_accounts
+        )
         yield
 
 
@@ -46,6 +51,17 @@ async def health() -> dict[str, str]:
 @app.get("/api/weather")
 async def get_weather(request: Request) -> Weather:
     return await request.app.state.weather.get()
+
+
+@app.get("/api/calendar")
+async def get_calendar(
+    request: Request, response: Response, x_calendar_key: str = Header("")
+) -> Agenda:
+    expected = request.app.state.settings.calendar_display_key
+    if not expected or not compare_digest(expected.encode(), x_calendar_key.encode()):
+        raise HTTPException(403, "Invalid calendar key")
+    response.headers["Cache-Control"] = "private, no-store"
+    return await request.app.state.calendar.get()
 
 
 @app.get("/api/config")

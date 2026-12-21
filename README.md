@@ -28,7 +28,10 @@ Open the dashboard at <http://localhost:8000>. By default, the port is published
 | `LEAVE_BUFFER_MINUTES` | `2` | Extra time to allow before departure, from 0 to 30 minutes. |
 | `DASHBOARD_PORT` | `8000` | Host port published by Compose. |
 | `DASHBOARD_DEFAULT_LANGUAGE` | `fr` | Default UI language (`fr` or `en`). Unset or unsupported values fall back to French. |
-| `DASHBOARD_DEFAULT_NAME` | empty | First name in the clock greeting, up to 24 characters. |
+| `DASHBOARD_DEFAULT_NAME` | empty | Legacy setting; the clock no longer displays a greeting. |
+| `CALENDAR_URLS` | empty | Space-separated iCalendar subscription links (HTTPS or webcal). |
+| `CALENDAR_ACCOUNTS` | empty | Optional comma-separated account emails or labels in URL order. Use an empty slot for an unknown account. |
+| `CALENDAR_DISPLAY_KEY` | empty | Unique random display key. Without it, calendar access is denied. |
 | `DASHBOARD_DEFAULT_THEME` | `auto` | Default appearance: `auto` (system), `light`, or `dark`. |
 | `DASHBOARD_DEFAULT_WIDGET_ORDER` | `clock,weather,trains,notes` | Comma-separated home widget order. Omitted widgets follow in their built-in order. |
 | `DASHBOARD_DEFAULT_HIDDEN_WIDGETS` | empty | Comma-separated home widgets to hide: `clock`, `weather`, `trains`, or `notes`. |
@@ -76,7 +79,19 @@ Suggested priorities for the next iterations:
 3. **Rain on the way to the station:** Highlight the chance of rain during the walk to the next reachable train.
 4. **Favorite stations:** Switch between home and work in the dashboard, with a separate walking time for each station.
 
-Later, explore additional widgets such as a calendar, air quality, nearby Vélib' availability, or a Home Assistant integration.
+### Calendar
+
+For Google Calendar, copy the secret address in iCal format under **Integrate calendar**. For iCloud, copy a public calendar link only if you are comfortable with anyone holding that link reading the calendar. Keep these links private. Set the following in `.env`, then run `docker compose up -d`:
+
+```dotenv
+CALENDAR_URLS="https://… webcal://…"
+CALENDAR_ACCOUNTS="first@example.org,second@example.org"
+CALENDAR_DISPLAY_KEY=<replace with the output of openssl rand -hex 32>
+```
+
+Open Calendar and enter the key to unlock both views. The browser remembers manually entered keys until you use the lock button. Cast receivers can use `#receiver=nest&notesKey=…&calendarKey=…` over HTTPS with URL-encoded keys. The app removes both keys from the fragment and keeps them in memory. `GET /api/calendar` requires `X-Calendar-Key` even when the response is cached. Account labels come from configuration because subscription feeds do not reliably identify the owner.
+
+The clock shows up to two events today. Tap the summary or open Calendar for seven days in Paris time. Each feed has its own color. Subscriptions are read-only and cached for five minutes.
 
 ## Develop locally
 
