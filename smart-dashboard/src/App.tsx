@@ -3,18 +3,18 @@ import type { TouchEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  CalendarDays,
   Check,
   House,
   CloudSun,
   TrainFront,
   Monitor,
-  Maximize,
-  Minimize,
   Moon,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react'
 import Clock from './components/Clock'
+import Calendar from './components/Calendar'
 import Notes from './components/Notes'
 import Departures from './components/Departures'
 import Weather from './components/Weather'
@@ -23,8 +23,8 @@ import type { Language } from './i18n'
 import { defaultPreferences, parsePreferences, rowOptions, themes, usePreferences } from './preferences'
 
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
-const pages = { home: House, weather: CloudSun, trains: TrainFront }
-const pageOrder = ['home', 'weather', 'trains'] as const
+const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays }
+const pageOrder = ['home', 'weather', 'trains', 'calendar'] as const
 
 export default function App() {
   const [serverConfig, setServerConfig] = useState<Record<string, unknown>>({})
@@ -39,7 +39,6 @@ export default function App() {
     }),
   })
   const [editing, setEditing] = useState(false)
-  const [wall, setWall] = useState(false)
   const [page, setPage] = useState<keyof typeof pages>('home')
   const grid = useRef<HTMLDivElement>(null)
   const previousPage = useRef(page)
@@ -75,26 +74,6 @@ export default function App() {
     document.documentElement.lang = language
     document.title = `${text.title} · RER B`
   }, [language, text.title])
-
-  useEffect(() => {
-    function syncFullscreen() {
-      setWall(Boolean(document.fullscreenElement))
-    }
-    document.addEventListener('fullscreenchange', syncFullscreen)
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
-  }, [])
-
-  async function toggleWall() {
-    if (wall) {
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
-      setWall(Boolean(document.fullscreenElement))
-      return
-    }
-    setEditing(false)
-    setWall(true)
-    // Keep the wall layout even when the browser denies native fullscreen.
-    if (document.fullscreenEnabled) await document.documentElement.requestFullscreen().catch(() => {})
-  }
 
   function move(index: number, step: number) {
     const order = [...prefs.order]
@@ -141,7 +120,7 @@ export default function App() {
   }
 
   return (
-    <main data-theme={prefs.theme} className={wall ? 'wall' : undefined}>
+    <main data-theme={prefs.theme}>
       <div className="shell">
         <header>
           <nav aria-label={text.title}>
@@ -150,15 +129,11 @@ export default function App() {
               return (
                 <button key={id} aria-current={page === id ? 'page' : undefined}
                   onClick={() => { setPage(id); setEditing(false) }}>
-                  <Icon />{id === 'home' ? text.home : text.widgets[id]}
+                  <Icon />{id === 'home' ? text.home : id === 'calendar' ? text.calendar : text.widgets[id]}
                 </button>
               )
             })}
           </nav>
-          <button className="wall-toggle" onClick={toggleWall}
-            aria-label={wall ? text.exitWall : text.wall} title={wall ? text.exitWall : text.wall}>
-            {wall ? <Minimize /> : <Maximize />}
-          </button>
           <button className="edit" aria-expanded={editing} aria-label={editing ? text.done : text.edit}
             onClick={() => setEditing(!editing)}>
             {editing ? <Check /> : <SlidersHorizontal />}
@@ -168,10 +143,6 @@ export default function App() {
         {editing && (
           <section className="settings" aria-label={text.widgetSettings}>
             <div>
-              <label>{text.name}
-                <input type="text" maxLength={24} value={prefs.name}
-                  onChange={(event) => save({ name: event.target.value })} />
-              </label>
           <div className="switch" role="group" aria-label={text.theme}>
             {themes.map((theme) => {
               const Icon = themeIcons[theme]
@@ -267,12 +238,13 @@ export default function App() {
         >
           {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
           {(page === 'home' ? visible : [page]).map((id) => {
+            if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
             if (id === 'notes') return <Notes key={id} language={language} />
             if (id === 'trains') return <Departures key={id} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
 
             return (
               <section key={id} className={id}>
-                {id === 'weather' ? <Weather language={language} /> : <Clock language={language} name={prefs.name.trim()} />}
+                {id === 'weather' ? <Weather language={language} /> : <Clock language={language} openCalendar={() => setPage('calendar')} />}
               </section>
             )
           })}

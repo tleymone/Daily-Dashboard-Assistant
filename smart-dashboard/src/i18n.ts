@@ -8,10 +8,14 @@ export function isLanguage(value: unknown): value is Language {
 
 const english = {
   home: 'My day',
-  name: 'First name (optional)',
-  greeting: (hour: number): string =>
-    hour < 5 || hour >= 18 ? 'Good evening' : hour < 12 ? 'Good morning' : 'Good afternoon',
-  nameDay: (name: string) => `French name day: ${name}`,
+  calendar: 'Calendar',
+  setupCalendar: 'Set CALENDAR_URLS on the server to connect Google or iCloud calendars.',
+  calendarError: 'Cannot load calendars. Check your display key and connection.',
+  unavailable: 'Unavailable',
+  emptyDay: 'No events',
+  allDay: 'All day',
+  ongoing: 'Ongoing',
+  untitled: 'Untitled event',
   title: 'Dashboard',
   language: 'Language',
   serverDefault: 'Server default',
@@ -24,8 +28,6 @@ const english = {
     remove: 'Delete note', confirm: 'Delete this note for everyone?', failed: 'Could not delete the note.',
   },
   edit: 'Customize',
-  wall: 'Wall display (fullscreen)',
-  exitWall: 'Exit wall display',
   done: 'Done',
   widgetSettings: 'Widget settings',
   moveUp: (name: string) => `Move up: ${name}`,
@@ -86,9 +88,14 @@ export const messages: Record<Language, Messages> = {
   en: english,
   fr: {
     home: 'Ma journée',
-    name: 'Prénom (facultatif)',
-    greeting: (hour) => hour < 5 || hour >= 18 ? 'Bonsoir' : 'Bonjour',
-    nameDay: (name) => `Fête du jour : ${name}`,
+    calendar: 'Agenda',
+    setupCalendar: 'Configurez CALENDAR_URLS sur le serveur pour connecter vos agendas Google ou iCloud.',
+    calendarError: 'Chargement impossible. Vérifiez la clé d’affichage et la connexion.',
+    unavailable: 'Indisponible',
+    emptyDay: 'Aucun événement',
+    allDay: 'Journée',
+    ongoing: 'En cours',
+    untitled: 'Événement sans titre',
     title: 'Tableau de bord',
     language: 'Langue',
     serverDefault: 'Langue du serveur',
@@ -101,8 +108,6 @@ export const messages: Record<Language, Messages> = {
       remove: 'Supprimer la note', confirm: 'Supprimer cette note pour tout le monde ?', failed: 'Impossible de supprimer la note.',
     },
     edit: 'Personnaliser',
-    wall: 'Mode mural (plein écran)',
-    exitWall: 'Quitter le mode mural',
     done: 'Terminer',
     widgetSettings: 'Réglages des widgets',
     moveUp: (name) => `Monter : ${name}`,
@@ -161,6 +166,7 @@ export const messages: Record<Language, Messages> = {
 const parisTime = { timeZone: 'Europe/Paris', hourCycle: 'h23' } as const
 
 // Use a stable MM/DD key regardless of the dashboard language.
+export const parisDay = new Intl.DateTimeFormat('sv-SE', { ...parisTime, year: 'numeric', month: '2-digit', day: '2-digit' })
 export const nameDayDate = new Intl.DateTimeFormat('en-US', {
   ...parisTime,
   month: '2-digit',

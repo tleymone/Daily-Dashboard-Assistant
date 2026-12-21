@@ -60,39 +60,6 @@ header {
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.wall-toggle {
-  margin-left: auto;
-  border-radius: 50%;
-  padding: 0;
-  background: transparent;
-}
-.wall {
-  padding: clamp(10px, 1.5vw, 28px);
-}
-.wall header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg);
-  padding-block: 6px;
-  margin-bottom: 12px;
-}
-.wall .grid {
-  gap: 14px;
-}
-@media (min-width: 900px) {
-  .wall .clock {
-    min-height: 0;
-    padding-block: 14px;
-    background-size: auto 100%, cover;
-  }
-  .wall .overview .board li {
-    font-size: clamp(1rem, 1.25vw, 1.6rem);
-  }
-  .wall section {
-    padding: 18px;
-  }
-}
 nav {
   display: flex;
   gap: 8px;
@@ -395,7 +362,65 @@ h2 {
 }
 .clock .date {
   margin-top: 3px;
-  font-size: clamp(0.875rem, 2vw, 1.125rem);
+  font-size: clamp(1.05rem, 2vw, 1.4rem);
+  font-weight: 650;
+}
+.name-day, .clock .summary {
+  color: light-dark(#514e50, #c0b9bf);
+  font-size: clamp(.86rem, 1.4vw, 1rem);
+}
+.clock .summary {
+  display: block;
+  background: transparent;
+  border: none;
+  padding: 5px 0;
+  text-align: left;
+  min-height: 44px;
+}
+.event {
+  display: flex;
+  align-items: baseline;
+  gap: .5em;
+  padding: .18em 0;
+}
+.event i {
+  flex: none;
+  width: .5em;
+  height: .5em;
+  border-radius: 50%;
+}
+.event strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.event span {
+  overflow-wrap: anywhere;
+}
+.summary .event span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-day {
+  display: grid;
+  gap: .5em;
+  padding: .9em 0;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 24%, transparent);
+  font-size: clamp(1rem, 2vw, 1.65rem);
+  color: var(--muted);
+}
+.agenda-day h2, .agenda-day .event {
+  color: var(--ink);
+  font-size: 1em;
+  margin: 0;
+}
+.agenda-day:first-of-type h2 {
+  color: var(--blue);
+}
+@media (min-width: 761px) {
+  .agenda-day {
+    grid-template-columns: 35% minmax(0, 1fr);
+  }
 }
 .clock-time {
   margin-top: 10px;
@@ -957,7 +982,7 @@ small {
     min-height: 0;
     background-size: 42% auto, cover;
   }
-  .clock h1, .clock .date:last-child, .clock-time span,
+  .clock-time span,
   .overview .weather-periods, .overview .weather .hourly,
   .overview .weather .hourly-heading, .board .heading h2 {
     display: none;
@@ -1044,4 +1069,20 @@ small {
   .leave small {
     font-size: 16px;
   }
+}
+.agenda form, .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 14px 0;
+}
+.agenda input {
+  min-width: 0;
+  font: inherit;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--muted);
+}
+.legend small {
+  color: var(--muted);
 }
