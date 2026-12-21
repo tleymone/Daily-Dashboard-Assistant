@@ -143,6 +143,41 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
 
 
 class TransportTest(unittest.IsolatedAsyncioTestCase):
+    async def test_travel_times_require_matching_active_arrivals(self):
+        now = datetime.now(UTC)
+
+        def stop(ref, destination, minutes):
+            item = visit(destination, (now + timedelta(minutes=minutes)).isoformat())
+            item["MonitoredVehicleJourney"]["FramedVehicleJourneyRef"] = {
+                "DatedVehicleJourneyRef": ref
+            }
+            return item
+
+        cancelled = stop("D", "Paris Nord", 22)
+        cancelled["MonitoredVehicleJourney"]["MonitoredCall"]["ArrivalStatus"] = "cancelled"
+        areas = {
+            "43097": [
+                stop("A", "Paris Nord", 5),
+                stop("B", "Saint-Rémy", 6),
+                stop("C", "Antony", 7),
+                stop("D", "Paris Nord", 8),
+            ],
+            "473890": [stop("A", "Paris Nord", 16), cancelled],
+            "58774": [stop("B", "Saint-Rémy", 20), stop("E", "Antony", 21)],
+        }
+
+        def handler(request):
+            area = request.url.params["MonitoringRef"].split(":")[-2]
+            if area not in areas:
+                return httpx.Response(503)
+            return httpx.Response(200, json=siri({"MonitoredStopVisit": areas[area]}))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for expected in ([11, 14, None, None], [11, None, None, None]):
+                board = await TransportFeed(client, Settings(prim_api_key="test-key")).get()
+                self.assertEqual([t.travel_minutes for t in board.departures], expected)
+                areas.pop("58774", None)
+
     async def test_departures_are_sorted_deduplicated_and_shared_across_requests(self):
         now = datetime.now(UTC)
         soon = (now + timedelta(minutes=5)).isoformat()
