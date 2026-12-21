@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 from typing import Literal
 
@@ -53,10 +54,13 @@ ROUTE = [
 ]
 STATION_RANKS = {station_key(alias): rank for rank, names in enumerate(ROUTE) for alias in names}
 LEGACY_STOP_POINTS = {"north": "473954", "south": "473955"}
+TRANSFER_AREAS = {"north": "473890", "south": "58774"}
 INACTIVE_DEPARTURE_STATUSES = {"departed", "cancelled", "canceled", "supprimé", "supprime"}
 
 
 class Departure(BaseModel):
+    journey_id: str | None = None
+    travel_minutes: int | None = None
     time: AwareDatetime
     destination: str
     direction: Direction
@@ -82,6 +86,8 @@ class LegacyBoard(BaseModel):
 
 
 class _Call(BaseModel):
+    arrival_status: str | None = Field(None, alias="ArrivalStatus")
+    alighting: str | None = Field(None, alias="ArrivalBoardingActivity")
     destination: str | None = Field(
         None, validation_alias=AliasPath("DestinationDisplay", 0, "value")
     )
@@ -98,6 +104,9 @@ class _Call(BaseModel):
 
 
 class _Journey(BaseModel):
+    journey_id: str | None = Field(
+        None, validation_alias=AliasPath("FramedVehicleJourneyRef", "DatedVehicleJourneyRef")
+    )
     call: _Call = Field(alias="MonitoredCall")
     destination: str | None = Field(None, validation_alias=AliasPath("DestinationName", 0, "value"))
 
@@ -191,6 +200,29 @@ class TransportFeed:
             )
         return LegacyBoard(departures=departures)
 
+    async def _add_travel_times(self, area: str, trains: dict[str, Departure]) -> None:
+        if not trains or area == self._settings.stop_area_id:
+            return
+        try:
+            visits = await self._visits(f"STIF:StopArea:SP:{area}:", self._settings.line_ref)
+        except ProviderError:
+            # Keep the origin board usable when a connecting station is unavailable.
+            return
+        for visit in visits:
+            train = trains.get(visit.journey_id or "")
+            call = visit.call
+            arrival = _parse_time(call.arrival)
+            if not train or not arrival or call.alighting == "noAlighting":
+                continue
+            if any(
+                (status or "").strip().casefold() in INACTIVE_DEPARTURE_STATUSES
+                for status in (call.arrival_status, call.status)
+            ):
+                continue
+            seconds = arrival.timestamp() - train.time.timestamp()
+            if seconds > 0:
+                train.travel_minutes = max(1, int((seconds + 30) // 60))
+
     async def _load(self) -> tuple[Board, float]:
         settings = self._settings
         # PRIM provides upcoming SNCF calls at the stop area.
@@ -217,6 +249,7 @@ class TransportFeed:
             if time.timestamp() <= now:
                 continue
             departures_by_key[(time.timestamp(), destination)] = Departure(
+                journey_id=journey.journey_id,
                 time=time,
                 destination=destination,
                 direction=_direction(self._origin, destination),
@@ -227,6 +260,19 @@ class TransportFeed:
         departures = [
             departures_by_key[key] for key in sorted(departures_by_key, key=lambda key: key[0])
         ]
+        await asyncio.gather(
+            *(
+                self._add_travel_times(
+                    area,
+                    {
+                        t.journey_id: t
+                        for t in departures
+                        if t.direction == direction and t.journey_id
+                    },
+                )
+                for direction, area in TRANSFER_AREAS.items()
+            )
+        )
         ttl = min(60.0, departures[0].time.timestamp() - now) if departures else 60.0
         return Board(
             station=settings.station,
