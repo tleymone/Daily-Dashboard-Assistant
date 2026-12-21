@@ -11,6 +11,7 @@ import {
   Monitor,
   Moon,
   SlidersHorizontal,
+  StickyNote,
   Sun,
 } from 'lucide-react'
 import Clock from './components/Clock'
@@ -23,8 +24,8 @@ import type { Language } from './i18n'
 import { defaultPreferences, parsePreferences, rowOptions, themes, usePreferences } from './preferences'
 
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
-const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays }
-const pageOrder = ['home', 'weather', 'trains', 'calendar'] as const
+const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays, notes: StickyNote }
+const pageOrder = ['home', 'weather', 'trains', 'calendar', 'notes'] as const
 
 export default function App() {
   const [serverConfig, setServerConfig] = useState<Record<string, unknown>>({})
@@ -51,6 +52,12 @@ export default function App() {
   const text = messages[language]
   const available = prefs.order.filter((id) => id !== 'notes' || serverConfig.notes_enabled === true)
   const visible = available.filter((id) => !prefs.hidden.includes(id))
+  const navigation = pageOrder.filter((id) => id !== 'notes' || serverConfig.notes_enabled === true)
+
+  function openPage(id: keyof typeof pages) {
+    setPage(id)
+    setEditing(false)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -115,7 +122,7 @@ export default function App() {
     const dy = touch.clientY - start.y
     if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return
 
-    const next = pageOrder[pageOrder.indexOf(page) + (dx < 0 ? 1 : -1)]
+    const next = navigation[navigation.indexOf(page) + (dx < 0 ? 1 : -1)]
     if (next) setPage(next)
   }
 
@@ -124,11 +131,11 @@ export default function App() {
       <div className="shell">
         <header>
           <nav aria-label={text.title}>
-            {pageOrder.map((id) => {
+            {navigation.map((id) => {
               const Icon = pages[id]
               return (
                 <button key={id} aria-current={page === id ? 'page' : undefined}
-                  onClick={() => { setPage(id); setEditing(false) }}>
+                  onClick={() => openPage(id)}>
                   <Icon />{id === 'home' ? text.home : id === 'calendar' ? text.calendar : text.widgets[id]}
                 </button>
               )
@@ -239,7 +246,8 @@ export default function App() {
           {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
           {(page === 'home' ? visible : [page]).map((id) => {
             if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
-            if (id === 'notes') return <Notes key={id} language={language} />
+            if (id === 'notes') return <Notes key={id} language={language}
+              openNotes={page === 'home' ? () => openPage('notes') : undefined} />
             if (id === 'trains') return <Departures key={id} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
 
             return (
