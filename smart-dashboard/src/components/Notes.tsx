@@ -7,13 +7,24 @@ type Note = { id: number; text: string; created_at: string }
 const storage = 'dashboard.notes.key'
 const interval = () => 15000
 
+// Cast receivers may block storage. Keep the link credential in memory only.
+const fragment = new URLSearchParams(location.hash.slice(1))
+let castKey = fragment.get('notesKey')
+if (castKey !== null) {
+  fragment.delete('notesKey')
+  const remaining = fragment.toString()
+  history.replaceState(history.state, '', location.pathname + location.search + (remaining ? `#${remaining}` : ''))
+}
+
 export default function Notes({ language }: { language: Language }) {
   const [key, setKey] = useState(() => {
+    if (castKey) return castKey
     try { return localStorage.getItem(storage) ?? '' } catch { return '' }
   })
   const text = messages[language].notes
 
   function changeKey(value: string) {
+    castKey = null
     setKey(value)
     try {
       if (value) localStorage.setItem(storage, value)
