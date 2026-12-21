@@ -15,11 +15,27 @@ class Hour(BaseModel):
     is_day: int | None = None
 
 
+class Day(BaseModel):
+    date: str
+    temperature_2m_min: FiniteFloat | None = None
+    temperature_2m_max: FiniteFloat | None = None
+    sunrise: str | None = None
+    sunset: str | None = None
+    uv_index_max: FiniteFloat | None = None
+    weather_code: int | None = None
+    precipitation_probability_max: int | None = None
+
+
+DAILY_FIELDS = [name for name in Day.model_fields if name != "date"]
+
+
 class Weather(BaseModel):
     city: str
     current_temp: FiniteFloat
     feels_like: FiniteFloat | None
     wind_speed: FiniteFloat | None
+    humidity: int | None = None
+    days: list[Day] = Field(default_factory=list)
     is_day: int
     weather_code: int
     next_hours: list[Hour]
@@ -42,6 +58,7 @@ class _Current(BaseModel):
     temperature_2m: FiniteFloat
     apparent_temperature: FiniteFloat | None = None
     wind_speed_10m: FiniteFloat | None = None
+    relative_humidity_2m: int | None = None
     is_day: int
     weather_code: int
 
@@ -57,6 +74,20 @@ class _Hourly(BaseModel):
 class _Forecast(BaseModel):
     current: _Current
     hourly: _Hourly
+    daily: dict[str, list] = Field(default_factory=dict)
+
+    def days(self) -> list[Day]:
+        return [
+            Day(
+                date=date,
+                **{
+                    key: self.daily[key][index]
+                    for key in DAILY_FIELDS
+                    if index < len(self.daily.get(key, []))
+                },
+            )
+            for index, date in enumerate(self.daily.get("time", []))
+        ]
 
 
 class WeatherFeed:
@@ -100,13 +131,18 @@ class WeatherFeed:
                 {
                     "latitude": place.latitude,
                     "longitude": place.longitude,
-                    "current": "temperature_2m,is_day,weather_code,apparent_temperature,wind_speed_10m",
+                    "current": (
+                        "temperature_2m,is_day,weather_code,apparent_temperature,"
+                        "wind_speed_10m,relative_humidity_2m"
+                    ),
                     "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
-                    "forecast_days": 2,
+                    "daily": ",".join(DAILY_FIELDS),
+                    "forecast_days": 7,
                     "timezone": PARIS.key,
                 },
             )
             forecast = _Forecast.model_validate(payload)
+            days = forecast.days()
         except ValidationError as exc:
             raise ProviderError(PROVIDER, "Invalid weather forecast") from exc
 
@@ -135,6 +171,8 @@ class WeatherFeed:
             current_temp=current.temperature_2m,
             feels_like=current.apparent_temperature,
             wind_speed=current.wind_speed_10m,
+            humidity=current.relative_humidity_2m,
+            days=days,
             is_day=current.is_day,
             weather_code=current.weather_code,
             next_hours=upcoming[:24],
