@@ -1,4 +1,4 @@
-import { Droplets, MapPin, RefreshCw, Wind } from 'lucide-react'
+import { ArrowDown, ArrowUp, Droplets, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind } from 'lucide-react'
 import { formats, messages } from '../i18n'
 import type { Language, Messages } from '../i18n'
 import { useFeed } from '../useFeed'
@@ -23,6 +23,17 @@ interface Hour {
 }
 
 interface Forecast {
+  humidity?: number | null
+  days?: {
+    date: string
+    temperature_2m_min: number | null
+    temperature_2m_max: number | null
+    sunrise: string | null
+    sunset: string | null
+    uv_index_max: number | null
+    weather_code: number | null
+    precipitation_probability_max: number | null
+  }[]
   city: string
   current_temp: number
   feels_like: number | null
@@ -56,9 +67,21 @@ function condition(code: number, day: boolean): [keyof Messages['conditions'], s
 
 export default function Weather({ language }: { language: Language }) {
   const text = messages[language]
-  const { number, dateTime, forecastDate } = formats[language]
+  const { number, dateTime, forecastDate, weekday, localHour } = formats[language]
   const { data, at, failed, busy, refresh } = useFeed('/api/weather', interval, 60 * 60 * 1000)
   const [label, icon] = condition(data?.weather_code ?? 100, data?.is_day === 1)
+  const today = data?.days?.[0]
+  const degrees = (value: number | null) => value == null ? '—' : `${number.format(Math.round(value))}°`
+  // Open-Meteo returns Paris wall times without offsets. Preserve them on any device.
+  const clock = (value: string) => localHour.format(new Date(`${value}Z`))
+  const metrics = [
+    [ArrowDown, text.low, today?.temperature_2m_min != null && degrees(today.temperature_2m_min)],
+    [ArrowUp, text.high, today?.temperature_2m_max != null && degrees(today.temperature_2m_max)],
+    [Sunrise, text.sunrise, today?.sunrise && clock(today.sunrise)],
+    [Sunset, text.sunset, today?.sunset && clock(today.sunset)],
+    [Droplets, text.humidity, data?.humidity != null && `${number.format(data.humidity)}%`],
+    [Sun, text.uv, today?.uv_index_max != null && number.format(Math.round(today.uv_index_max))],
+  ] as const
   return (
     <>
       <div className="heading">
@@ -84,6 +107,11 @@ export default function Weather({ language }: { language: Language }) {
                 <Wind /> {Math.round(data.wind_speed)} km/h
               </span>
             )}
+          </div>
+          <div className="weather-metrics">
+            {metrics.map(([Icon, name, value]) => value && (
+              <div key={name}><Icon aria-hidden="true" />{name}<b>{value}</b></div>
+            ))}
           </div>
           <div className="weather-periods">
             {([['morning', data.morning], ['evening', data.evening]] as const).map(([period, hour]) => {
@@ -131,6 +159,29 @@ export default function Weather({ language }: { language: Language }) {
               </div>
             ))}
           </div>
+          {!!data.days?.length && (
+            <div className="weather-week">
+              <h3>{text.week}</h3>
+              <div>
+                {data.days.map(day => {
+                  const [name, image] = condition(day.weather_code ?? 100, true)
+                  const chance = day.precipitation_probability_max
+                  return (
+                    <div key={day.date}>
+                      <time dateTime={day.date}>{weekday.format(new Date(day.date))}</time>
+                      <img className="weather-icon" src={image} alt={text.conditions[name]} />
+                      <span className="hourly-rain">
+                        <Droplets aria-hidden="true" />
+                        <span className="precipitation-label">{text.precipitation}</span>
+                        {chance == null ? '—' : `${number.format(chance)}%`}
+                      </span>
+                      <span>{degrees(day.temperature_2m_min)} / <b>{degrees(day.temperature_2m_max)}</b></span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </>
       )}
       {failed ? (

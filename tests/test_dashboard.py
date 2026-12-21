@@ -283,9 +283,15 @@ class WeatherTest(unittest.IsolatedAsyncioTestCase):
                 json={
                     "current": {
                         "time": "2026-12-19T19:15",
+                        "relative_humidity_2m": 78,
                         "temperature_2m": 10,
                         "weather_code": 0,
                         "is_day": 0,
+                    },
+                    "daily": {
+                        "time": ["2026-12-19", "2026-12-20"],
+                        "temperature_2m_min": [0, -2],
+                        "sunset": ["2026-12-19T16:55"],
                     },
                     "hourly": {
                         "time": times,
@@ -299,6 +305,10 @@ class WeatherTest(unittest.IsolatedAsyncioTestCase):
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             data = await WeatherFeed(client, "Massy").get()
+        self.assertEqual(data.humidity, 78)
+        self.assertEqual(data.days[0].sunset, "2026-12-19T16:55")
+        self.assertIsNone(data.days[1].sunset)
+        self.assertEqual(data.days[1].temperature_2m_min, -2)
         self.assertEqual(len(data.next_hours), 24)
         self.assertEqual(data.next_hours[0].time, "2026-12-19T20:00")
         self.assertEqual(data.next_hours[-1].time, "2026-12-20T19:00")
@@ -318,7 +328,8 @@ class WeatherTest(unittest.IsolatedAsyncioTestCase):
                         ]
                     },
                 )
-            self.assertEqual(request.url.params["forecast_days"], "2")
+            self.assertEqual(request.url.params["forecast_days"], "7")
+            self.assertIn("uv_index_max", request.url.params["daily"])
             return httpx.Response(
                 200,
                 json={

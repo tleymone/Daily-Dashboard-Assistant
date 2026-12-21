@@ -56,6 +56,8 @@ const english = {
   imminent: 'Due now',
   refreshWeather: 'Refresh weather',
   feelsLike: (temperature: string) => `Feels like ${temperature}°`,
+  low: 'Low', high: 'High', humidity: 'Humidity', uv: 'Max UV',
+  sunrise: 'Sunrise', sunset: 'Sunset', week: '7-day forecast',
   hourlyForecast: 'Hourly forecast',
   swipeForecast: 'Swipe for more',
   precipitation: 'Chance of precipitation',
@@ -131,6 +133,8 @@ export const messages: Record<Language, Messages> = {
     imminent: 'Imminent',
     refreshWeather: 'Actualiser la météo',
     feelsLike: (temperature) => `Ressenti ${temperature}°`,
+    low: 'Mini', high: 'Maxi', humidity: 'Humidité', uv: 'UV max',
+    sunrise: 'Lever', sunset: 'Coucher', week: 'Prévisions sur 7 jours',
     hourlyForecast: 'Prévisions des prochaines heures',
     swipeForecast: 'Glisser pour voir la suite',
     precipitation: 'Probabilité de précipitations',
@@ -171,6 +175,8 @@ function createFormats(locale: string) {
     dateTime: new Intl.DateTimeFormat(locale, { ...parisTime, dateStyle: 'short', timeStyle: 'short' }),
     forecastDate: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' }),
     number: new Intl.NumberFormat(locale),
+    weekday: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'short', day: 'numeric' }),
+    localHour: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', timeStyle: 'short' }),
   }
 }
 
