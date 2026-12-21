@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import {
   ArrowDown,
@@ -8,6 +8,8 @@ import {
   CloudSun,
   TrainFront,
   Monitor,
+  Maximize,
+  Minimize,
   Moon,
   SlidersHorizontal,
   Sun,
@@ -37,7 +39,10 @@ export default function App() {
     }),
   })
   const [editing, setEditing] = useState(false)
+  const [wall, setWall] = useState(false)
   const [page, setPage] = useState<keyof typeof pages>('home')
+  const grid = useRef<HTMLDivElement>(null)
+  const previousPage = useRef(page)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const defaultLanguage: Language = isLanguage(serverConfig.default_language) ? serverConfig.default_language : 'fr'
   const { home_train_rows: configuredHomeRows } = serverConfig
@@ -71,6 +76,26 @@ export default function App() {
     document.title = `${text.title} · RER B`
   }, [language, text.title])
 
+  useEffect(() => {
+    function syncFullscreen() {
+      setWall(Boolean(document.fullscreenElement))
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
+
+  async function toggleWall() {
+    if (wall) {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
+      setWall(Boolean(document.fullscreenElement))
+      return
+    }
+    setEditing(false)
+    setWall(true)
+    // Keep the wall layout even when the browser denies native fullscreen.
+    if (document.fullscreenEnabled) await document.documentElement.requestFullscreen().catch(() => {})
+  }
+
   function move(index: number, step: number) {
     const order = [...prefs.order]
     const current = available[index]
@@ -79,6 +104,18 @@ export default function App() {
     order[prefs.order.indexOf(neighbor)] = current
     save({ order })
   }
+
+  useLayoutEffect(() => {
+    const direction = pageOrder.indexOf(page) - pageOrder.indexOf(previousPage.current)
+    previousPage.current = page
+    if (!direction || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+
+    const animation = grid.current?.animate([
+      { transform: `translateX(${Math.sign(direction) * 32}px)`, opacity: 0.45 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ], { duration: 240, easing: 'cubic-bezier(.2,.75,.25,1)' })
+    return () => animation?.cancel()
+  }, [page])
 
   function startSwipe(event: TouchEvent) {
     swipeStart.current = null
@@ -104,7 +141,7 @@ export default function App() {
   }
 
   return (
-    <main data-theme={prefs.theme}>
+    <main data-theme={prefs.theme} className={wall ? 'wall' : undefined}>
       <div className="shell">
         <header>
           <nav aria-label={text.title}>
@@ -118,6 +155,10 @@ export default function App() {
               )
             })}
           </nav>
+          <button className="wall-toggle" onClick={toggleWall}
+            aria-label={wall ? text.exitWall : text.wall} title={wall ? text.exitWall : text.wall}>
+            {wall ? <Minimize /> : <Maximize />}
+          </button>
           <button className="edit" aria-expanded={editing} aria-label={editing ? text.done : text.edit}
             onClick={() => setEditing(!editing)}>
             {editing ? <Check /> : <SlidersHorizontal />}
@@ -218,6 +259,7 @@ export default function App() {
           </section>
         )}
         <div
+          ref={grid}
           className={`grid ${page === 'home' ? 'overview' : 'detail'}`}
           onTouchStart={startSwipe}
           onTouchEnd={finishSwipe}

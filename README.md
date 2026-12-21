@@ -2,6 +2,8 @@
 
 A bilingual French and English dashboard for Paris time, local weather, and upcoming RER B departures. The default station is Bourg-la-Reine.
 
+Use the expand button beside Customize to enter wall display mode. Navigation stays visible as you scroll. The compact layout also works when the browser blocks fullscreen. Tap the collapse button to exit, or press Escape in native fullscreen.
+
 ## Run with Docker
 
 Requirements: Docker and Docker Compose v2.
@@ -73,7 +75,6 @@ Suggested priorities for the next iterations:
 2. **RER B alerts:** Show disruptions and planned works affecting the selected station, with expected recovery times when available through PRIM.
 3. **Rain on the way to the station:** Highlight the chance of rain during the walk to the next reachable train.
 4. **Favorite stations:** Switch between home and work in the dashboard, with a separate walking time for each station.
-5. **Dedicated wall display mode:** Add a fullscreen touchscreen layout with simplified controls and optional night dimming. The dashboard already scales up and uses the available width on large screens.
 
 Later, explore additional widgets such as a calendar, air quality, nearby Vélib' availability, or a Home Assistant integration.
 

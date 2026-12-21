@@ -63,7 +63,6 @@ function Row({
       </div>
       <strong
         className={`leave ${leaveIn <= 0 ? 'leave-now' : leaveIn <= 5 * 60000 ? 'leave-soon' : 'leave-ready'}`}
-        title={text.walkTime(walkMinutes)}
       >
         <small>{leaveLabel}</small>
         {remaining < 60000 ? text.imminent : `${Math.floor(remaining / 60000)} min`}
@@ -98,6 +97,7 @@ export default function Departures({ rows, language }: { rows: number; language:
             : upcoming.length ? '' : text.noRerDepartures}
         {at &&
           (failed ? ` · ${text.lastDepartureUpdate(time.format(at))}` : upcoming.length ? text.updated(time.format(at)) : '')}
+        {upcoming.length > 0 && ` · ${text.walkTime(data?.walk_minutes ?? 6)}`}
       </p>
       {data && upcoming.length > 0 && (
         <div className="directions">
