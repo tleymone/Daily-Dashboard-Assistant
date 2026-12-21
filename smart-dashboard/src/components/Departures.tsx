@@ -40,6 +40,7 @@ function leaveTime(train: Train, board: Board) {
 }
 
 function Row({
+  extra,
   selected,
   onSelect,
   train,
@@ -47,6 +48,7 @@ function Row({
   board,
   language,
 }: {
+  extra: boolean
   selected: boolean
   onSelect: () => void
   train: Train
@@ -55,9 +57,11 @@ function Row({
   language: Language
 }) {
   const text = messages[language]
-  const { time } = formats[language]
+  const { time, number } = formats[language]
   const departureAt = Date.parse(train.time)
   const remaining = departureAt - now
+  const tooClose = remaining < (board.walk_minutes ?? 6) * 60000
+  const cdg2 = /(?:charles de gaulle|ch\.? de gaulle|cdg)\s*2\b/i.test(train.destination)
   const status = train.status?.toLowerCase()
   const leaveAt = leaveTime(train, board)
   const leaveIn = leaveAt - now
@@ -68,18 +72,19 @@ function Row({
         ? text.leaveBefore(time.format(leaveAt))
         : text.leaveAround(time.format(leaveAt))
   return (
-    <li className={selected ? 'selected-train' : ''}>
+    <li className={`${selected ? 'selected-train' : ''} ${extra ? 'extra-train' : ''} ${tooClose ? 'too-close' : ''}`}>
       <button className="train-choice" aria-pressed={selected} onClick={onSelect}
         aria-label={`${text.trainAt(time.format(departureAt))} · ${train.destination}`}>
         <time dateTime={train.time}>{time.format(departureAt)}</time>
       </button>
       <div>
-        {train.destination}
+        {cdg2 ? <><span className="full-destination">{train.destination}</span><span className="compact-destination">CDG 2</span></> : train.destination}
         {train.platform && <small>{text.platform(train.platform)}</small>}
         {status === 'delayed' && <small className="warning">{text.delayed}</small>}
         {train.travel_minutes != null && (
           <small className="travel-time">
-            {text.travel(train.direction === 'north' ? 'Denfert-Rochereau' : 'Massy–Palaiseau', train.travel_minutes)}
+            <span>{text.travel(train.direction === 'north' ? 'Denfert-Rochereau' : 'Massy–Palaiseau', train.travel_minutes)}</span>
+            <span className="compact-duration">{number.format(train.travel_minutes)} min</span>
           </small>
         )}
       </div>
@@ -139,7 +144,9 @@ export default function Departures({ rows, language }: { rows: number; language:
       {data && upcoming.length > 0 && (
         <div className="directions">
           {directions.map((dir) => {
-            const trains = upcoming.filter((t) => (t.direction ?? 'unknown') === dir).slice(0, rows)
+            const trains = upcoming.filter((t) => (t.direction ?? 'unknown') === dir)
+            const walkingCutoff = now + (data.walk_minutes ?? 6) * 60000
+            const extraRows = Math.min(3, trains.filter(t => Date.parse(t.time) < walkingCutoff).length)
             if (dir === 'unknown' && !trains.length) return null
             const Icon =
               dir === 'north' ? ArrowUpRight : dir === 'south' ? ArrowDownRight : HelpCircle
@@ -151,8 +158,9 @@ export default function Departures({ rows, language }: { rows: number; language:
                 </h4>
                 {trains.length ? (
                   <ul>
-                    {trains.map((train) => (
+                    {trains.slice(0, rows + extraRows).map((train, index) => (
                       <Row
+                        extra={index >= rows}
                         key={trainKey(train)}
                         selected={selected === train}
                         onSelect={() => select(selected === train ? null : trainKey(train))}
