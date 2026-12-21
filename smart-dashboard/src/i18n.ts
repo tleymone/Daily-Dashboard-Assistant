@@ -25,7 +25,9 @@ const english = {
   notes: {
     key: 'Display key', unlock: 'Unlock', lock: 'Forget key', empty: 'No notes yet.',
     error: 'Unable to load notes. Check your key and connection.',
-    remove: 'Delete note', confirm: 'Delete this note for everyone?', failed: 'Could not delete the note.',
+    remove: 'Delete note', failed: 'Could not delete the note.',
+    count: (count: number, formatted: string) => count === 1 ? `${formatted} note` : `${formatted} notes`,
+    viewAll: 'View all notes',
   },
   edit: 'Customize',
   done: 'Done',
@@ -103,9 +105,11 @@ export const messages: Record<Language, Messages> = {
     theme: 'Thème',
     widgets: { clock: 'Horloge', weather: 'Météo', trains: 'RER B', notes: 'Notes' },
     notes: {
+      count: (count: number, formatted: string) => count === 1 ? `${formatted} note` : `${formatted} notes`,
+      viewAll: 'Voir toutes les notes',
       key: 'Clé d’affichage', unlock: 'Déverrouiller', lock: 'Oublier la clé', empty: 'Aucune note pour le moment.',
       error: 'Chargement impossible. Vérifiez la clé et votre connexion.',
-      remove: 'Supprimer la note', confirm: 'Supprimer cette note pour tout le monde ?', failed: 'Impossible de supprimer la note.',
+      remove: 'Supprimer la note', failed: 'Impossible de supprimer la note.',
     },
     edit: 'Personnaliser',
     done: 'Terminer',

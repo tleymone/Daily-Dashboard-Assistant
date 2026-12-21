@@ -62,6 +62,7 @@ header {
 }
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 nav button, .edit {
@@ -84,6 +85,12 @@ nav button[aria-current], nav button[aria-current]:hover {
 }
 .notes h2 svg {
   color: var(--blue);
+}
+.notes-summary {
+  display: none;
+}
+.detail .notes [aria-live] {
+  max-height: none;
 }
 .notes:has(form), .notes form, .notes article {
   display: flex;
@@ -966,10 +973,32 @@ small {
     grid-column: 1 / -1;
   }
   .overview .clock {
-    order: -3;
+    order: -4;
   }
   .overview .weather {
+    order: -3;
+  }
+  .grid.overview .notes {
     order: -2;
+    padding: 0;
+  }
+  .overview .notes:not(:has(.notes-summary)),
+  .overview .notes > :not(.notes-summary) {
+    display: none;
+  }
+  .overview .notes-summary {
+    display: flex;
+    width: 100%;
+    padding: 6px 12px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .notes-summary .note-preview {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
   }
   .overview .board {
     order: -1;

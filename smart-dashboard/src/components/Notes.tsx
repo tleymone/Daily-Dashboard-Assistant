@@ -7,7 +7,9 @@ import { useDisplayKey } from '../useDisplayKey'
 type Note = { id: number; text: string; created_at: string }
 const interval = () => 15000
 
-export default function Notes({ language }: { language: Language }) {
+type Props = { language: Language; openNotes?: () => void }
+
+export default function Notes({ language, openNotes }: Props) {
   const [key, changeKey] = useDisplayKey('notes')
   const text = messages[language].notes
 
@@ -17,7 +19,7 @@ export default function Notes({ language }: { language: Language }) {
         <h2><StickyNote />{messages[language].widgets.notes}</h2>
         {key && <button title={text.lock} aria-label={text.lock} onClick={() => changeKey('')}><Lock /></button>}
       </div>
-      {key ? <NoteList language={language} token={key} /> : (
+      {key ? <NoteList language={language} token={key} openNotes={openNotes} /> : (
         <form onSubmit={(event) => {
           event.preventDefault()
           changeKey(String(new FormData(event.currentTarget).get('token') ?? '').trim())
@@ -30,7 +32,7 @@ export default function Notes({ language }: { language: Language }) {
   )
 }
 
-function NoteList({ language, token }: { language: Language; token: string }) {
+function NoteList({ language, token, openNotes }: Props & { token: string }) {
   const headers = useMemo(() => ({ 'X-Notes-Key': token }), [token])
   const { data, failed, refresh } = useFeed<Note[]>('/api/notes', interval, 0, headers)
   const [pending, setPending] = useState<number>()
@@ -38,7 +40,6 @@ function NoteList({ language, token }: { language: Language; token: string }) {
   const text = messages[language].notes
 
   async function remove(id: number) {
-    if (!window.confirm(text.confirm)) return
     setPending(id)
     setError(false)
     try {
@@ -54,7 +55,15 @@ function NoteList({ language, token }: { language: Language; token: string }) {
     }
   }
 
-  return (
+  return <>
+    {openNotes && data && data.length > 0 && (
+      <button className="notes-summary" onClick={openNotes}>
+        <StickyNote aria-hidden="true" />
+        <strong>{text.count(data.length, formats[language].number.format(data.length))}</strong>
+        <span className="note-preview">{data[0].text}</span>
+        <span>{text.viewAll}</span>
+      </button>
+    )}
     <div aria-live="polite">
       {failed && <p>{text.error}</p>}
       {error && <p>{text.failed}</p>}
@@ -67,5 +76,5 @@ function NoteList({ language, token }: { language: Language; token: string }) {
         </article>
       ))}
     </div>
-  )
+  </>
 }
