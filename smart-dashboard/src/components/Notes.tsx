@@ -7,10 +7,11 @@ import { useDisplayKey } from '../useDisplayKey'
 type Note = { id: number; text: string; created_at: string }
 const interval = () => 15000
 
-type Props = { language: Language; openNotes?: () => void }
+type Props = { language: Language; openNotes?: () => void; compact?: boolean }
 
-export default function Notes({ language, openNotes }: Props) {
+export default function Notes({ language, openNotes, compact }: Props) {
   const [key, changeKey] = useDisplayKey('notes')
+  if (compact) return key ? <NoteList language={language} token={key} compact /> : null
   const text = messages[language].notes
 
   return (
@@ -32,12 +33,13 @@ export default function Notes({ language, openNotes }: Props) {
   )
 }
 
-function NoteList({ language, token, openNotes }: Props & { token: string }) {
+function NoteList({ language, token, openNotes, compact }: Props & { token: string }) {
   const headers = useMemo(() => ({ 'X-Notes-Key': token }), [token])
   const { data, failed, refresh } = useFeed<Note[]>('/api/notes', interval, 0, headers)
   const [pending, setPending] = useState<number>()
   const [error, setError] = useState(false)
   const text = messages[language].notes
+  if (compact) return data?.length ? <span><StickyNote />{messages[language].widgets.notes} · {formats[language].number.format(data.length)}</span> : null
 
   async function remove(id: number) {
     setPending(id)
