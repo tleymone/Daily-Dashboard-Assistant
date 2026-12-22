@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Droplets, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind } from 'lucide-react'
 import { formats, messages } from '../i18n'
 import type { Language, Messages } from '../i18n'
@@ -65,10 +66,17 @@ function condition(code: number, day: boolean): [keyof Messages['conditions'], s
   return ['unknown', cloudy]
 }
 
+const WeatherContext = createContext<ReturnType<typeof useFeed<Forecast>> | null>(null)
+
+export function WeatherProvider({ children }: { children: ReactNode }) {
+  const feed = useFeed('/api/weather', interval, 60 * 60 * 1000)
+  return <WeatherContext.Provider value={feed}>{children}</WeatherContext.Provider>
+}
+
 export default function Weather({ language, compact }: { language: Language; compact?: boolean }) {
   const text = messages[language]
   const { number, dateTime, forecastDate, weekday, localHour } = formats[language]
-  const { data, at, failed, busy, refresh } = useFeed('/api/weather', interval, 60 * 60 * 1000)
+  const { data, at, failed, busy, refresh } = useContext(WeatherContext)!
   const [label, icon] = condition(data?.weather_code ?? 100, data?.is_day === 1)
   const today = data?.days?.[0]
   const degrees = (value: number | null) => value == null ? '—' : `${number.format(Math.round(value))}°`
@@ -149,7 +157,7 @@ export default function Weather({ language, compact }: { language: Language; com
           <div className="hourly-heading">
             <h3>{text.hourlyForecast}</h3>
           </div>
-          <div className="hourly" role="region" tabIndex={0} aria-label={text.hourlyForecast}>
+          <div className="hourly" role="region" aria-label={text.hourlyForecast}>
             {data.next_hours?.map((hour) => (
               <div key={hour.time}>
                 <time dateTime={hour.time}>

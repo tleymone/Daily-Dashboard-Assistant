@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { TouchEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -20,7 +19,7 @@ import Calendar from './components/Calendar'
 import Notes from './components/Notes'
 import Departures from './components/Departures'
 import { useDepartures } from './useDepartures'
-import Weather from './components/Weather'
+import Weather, { WeatherProvider } from './components/Weather'
 import { isLanguage, languageNames, messages } from './i18n'
 import type { Language } from './i18n'
 import { defaultPreferences, parsePreferences, standbyStyles, themes, usePreferences } from './preferences'
@@ -76,9 +75,7 @@ export default function App() {
     }
   }, [editing, standby])
   const [page, setPage] = useState<keyof typeof pages>('home')
-  const grid = useRef<HTMLDivElement>(null)
-  const previousPage = useRef(page)
-  const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  const pager = useRef<HTMLDivElement>(null)
   const defaultLanguage: Language = isLanguage(serverConfig.default_language) ? serverConfig.default_language : 'fr'
   const { home_train_rows: configuredHomeRows } = serverConfig
   const homeRows = typeof configuredHomeRows === 'number' && Number.isInteger(configuredHomeRows) &&
@@ -90,6 +87,14 @@ export default function App() {
   const navigation = pageOrder.filter((id) => id !== 'notes' || serverConfig.notes_enabled === true)
 
   function openPage(id: keyof typeof pages) {
+    const element = pager.current
+    if (element && !editing && !standby) {
+      element.scrollTo({
+        left: pageOrder.indexOf(id) * element.clientWidth,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      })
+      return
+    }
     setPage(id)
     setEditing(false)
   }
@@ -127,50 +132,46 @@ export default function App() {
   }
 
   useLayoutEffect(() => {
-    window.scrollTo(0, 0)
-  }, [page, editing])
+    const element = pager.current
+    if (!element || editing || standby) return
+    element.scrollLeft = element.querySelector<HTMLElement>('.panel:not([inert])')?.offsetLeft ?? 0
+  }, [editing, standby])
 
-  useLayoutEffect(() => {
-    const direction = pageOrder.indexOf(page) - pageOrder.indexOf(previousPage.current)
-    previousPage.current = page
-    if (!direction || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  function renderPage(target: keyof typeof pages) {
+    const home = target === 'home'
+    if (home && !visible.length) return <button onClick={() => setEditing(true)}>{text.addWidgets}</button>
 
-    const compact = window.matchMedia(hubLayout).matches
-    const animation = grid.current?.animate([
-      { transform: `translateX(${Math.sign(direction) * (compact ? 16 : 32)}px)`, opacity: compact ? 0.8 : 0.45 },
-      { transform: 'translateX(0)', opacity: 1 },
-    ], { duration: compact ? 180 : 240, easing: 'cubic-bezier(.2,.75,.25,1)' })
-    return () => animation?.cancel()
-  }, [page])
+    return (target === 'home' ? visible : [target]).map(id => {
+      if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
+      if (id === 'notes') {
+        // Keep one notes session mounted, ready before swiping in from either side.
+        const nearNotes = page === 'calendar' || page === 'notes'
+        if (home === nearNotes) return null
+        return <Notes key={id} language={language} openNotes={home ? () => openPage('notes') : undefined} />
+      }
+      if (id === 'trains') return <Departures key={id} feed={departures} rows={home ? homeRows : undefined} language={language} />
 
-  function startSwipe(event: TouchEvent) {
-    swipeStart.current = null
-    if (editing || event.touches.length !== 1) return
-    if (event.target instanceof Element && event.target.closest('.hourly, button:not(.start-standby), input, select')) return
-
-    const { clientX: x, clientY: y } = event.touches[0]
-    swipeStart.current = { x, y }
-  }
-
-  function finishSwipe(event: TouchEvent) {
-    const start = swipeStart.current
-    swipeStart.current = null
-    if (!start || event.touches.length) return
-
-    const touch = event.changedTouches[0]
-    const dx = touch.clientX - start.x
-    const dy = touch.clientY - start.y
-    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return
-
-    const next = navigation[navigation.indexOf(page) + (dx < 0 ? 1 : -1)]
-    if (next) setPage(next)
+      return (
+        <section key={id} className={id}>
+          {id === 'clock' && <button className="start-standby" aria-label={text.standby}
+            onClick={() => setStandby(true)} />}
+          {id === 'weather' ? <Weather language={language} /> : <Clock language={language} openCalendar={() => openPage('calendar')} />}
+        </section>
+      )
+    })
   }
 
   return (
+    <WeatherProvider>
     <main data-theme={prefs.theme}>
       {standby && <Standby departures={departures} language={language} style={prefs.standbyStyle} notes={serverConfig.notes_enabled === true}
         wake={target => { openPage(target); setStandby(false); window.scrollTo(0, 0) }} />}
-      <div className="shell" hidden={standby}>
+      <div className="shell" hidden={standby} ref={pager}
+        onScroll={({ currentTarget }) => {
+          if (editing || standby || !currentTarget.clientWidth) return
+          const next = navigation[Math.round(currentTarget.scrollLeft / currentTarget.clientWidth)]
+          if (next && next !== page) setPage(next)
+        }}>
         <header>
           <nav aria-label={text.title}>
             {navigation.map((id) => {
@@ -256,32 +257,17 @@ export default function App() {
             </section>
           </div>
         )}
-        <div
-          ref={grid}
-          hidden={editing}
-          className={`grid ${page === 'home' ? 'overview' : 'detail'}`}
-          onTouchStart={startSwipe}
-          onTouchEnd={finishSwipe}
-          onTouchCancel={() => { swipeStart.current = null }}
-        >
-          {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
-          {(page === 'home' ? visible : [page]).map((id) => {
-            if (standby) return null
-            if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
-            if (id === 'notes') return <Notes key={id} language={language}
-              openNotes={page === 'home' ? () => openPage('notes') : undefined} />
-            if (id === 'trains') return <Departures key={id} feed={departures} rows={page === 'home' ? homeRows : undefined} language={language} />
-
-            return (
-              <section key={id} className={id}>
-                {id === 'clock' && !editing && <button className="start-standby" aria-label={text.standby}
-                  onClick={() => setStandby(true)} />}
-                {id === 'weather' ? <Weather language={language} /> : <Clock language={language} openCalendar={() => setPage('calendar')} />}
-              </section>
-            )
-          })}
-        </div>
+        {!editing && !standby && <div className="panels">
+          {navigation.map(target => (
+            <div key={target} className="panel" inert={target !== page}>
+              <div className={`grid ${target === 'home' ? 'overview' : 'detail'}`}>
+                {renderPage(target)}
+              </div>
+            </div>
+          ))}
+        </div>}
       </div>
     </main>
+    </WeatherProvider>
   )
 }
