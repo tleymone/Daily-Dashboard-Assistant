@@ -28,6 +28,7 @@ import { defaultPreferences, parsePreferences, standbyStyles, themes, usePrefere
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
 const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays, notes: StickyNote }
 const pageOrder = ['home', 'weather', 'trains', 'calendar', 'notes'] as const
+const hubLayout = '(min-width: 960px) and (max-width: 1100px) and (min-height: 540px) and (max-height: 680px)'
 
 export default function App() {
   const [serverConfig, setServerConfig] = useState<Record<string, unknown>>({})
@@ -45,18 +46,27 @@ export default function App() {
   const departures = useDepartures()
   useEffect(() => {
     if (editing || standby) return
-    const hub = matchMedia('(min-width: 960px) and (max-width: 1100px) and (min-height: 540px) and (max-height: 680px)')
-    let timer: number
-    function resetTimer() {
-      clearTimeout(timer)
-      if (hub.matches) {
-        timer = window.setTimeout(() => {
-          if (!document.activeElement?.matches('input, textarea, select')) setStandby(true)
-        }, 300_000)
+    const hub = matchMedia(hubLayout)
+    const idleDelay = 300_000
+    let deadline = 0
+    let timer: number | undefined
+    function checkIdle() {
+      const remaining = deadline - Date.now()
+      if (remaining > 0) {
+        timer = window.setTimeout(checkIdle, remaining)
+        return
       }
+      timer = undefined
+      if (hub.matches && !document.activeElement?.matches('input, textarea, select')) setStandby(true)
+    }
+    function resetTimer() {
+      if (!hub.matches) return
+      // Keep one timeout alive throughout a gesture.
+      deadline = Date.now() + idleDelay
+      timer ??= window.setTimeout(checkIdle, idleDelay)
     }
     const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin', 'focusout', 'scroll']
-    events.forEach(event => window.addEventListener(event, resetTimer, true))
+    events.forEach(event => window.addEventListener(event, resetTimer, { capture: true, passive: true }))
     hub.addEventListener('change', resetTimer)
     resetTimer()
     return () => {
@@ -125,10 +135,11 @@ export default function App() {
     previousPage.current = page
     if (!direction || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
 
+    const compact = window.matchMedia(hubLayout).matches
     const animation = grid.current?.animate([
-      { transform: `translateX(${Math.sign(direction) * 32}px)`, opacity: 0.45 },
+      { transform: `translateX(${Math.sign(direction) * (compact ? 16 : 32)}px)`, opacity: compact ? 0.8 : 0.45 },
       { transform: 'translateX(0)', opacity: 1 },
-    ], { duration: 240, easing: 'cubic-bezier(.2,.75,.25,1)' })
+    ], { duration: compact ? 180 : 240, easing: 'cubic-bezier(.2,.75,.25,1)' })
     return () => animation?.cancel()
   }, [page])
 

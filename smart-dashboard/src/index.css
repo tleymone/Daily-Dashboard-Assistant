@@ -1023,11 +1023,15 @@ small {
   }
   header, .wall header {
     position: sticky;
+    will-change: transform;
     top: 0;
     z-index: 5;
     background: var(--bg);
     margin-bottom: 8px;
     padding: 0;
+  }
+  section {
+    box-shadow: none;
   }
   .agenda-day {
     font-size: 22px;
