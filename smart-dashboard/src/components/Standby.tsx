@@ -12,7 +12,7 @@ interface Props {
   language: Language
   style: StandbyStyle
   notes: boolean
-  wake: () => void
+  wake: (target: 'home' | 'notes') => void
 }
 
 export default function Standby({ departures, language, style, notes, wake }: Props) {
@@ -26,9 +26,10 @@ export default function Standby({ departures, language, style, notes, wake }: Pr
   const leave = selected && data && departure && departure > now ? leaveTime(selected, data) : null
 
   return (
-    <div className={`ambient ${style} ${period}`}>
-      <button autoFocus className="ambient-face" onClick={wake}
-        onKeyDown={event => { if (event.key === 'Escape') wake() }}>
+    <div className={`ambient ${style} ${period}`}
+      onKeyDown={event => { if (event.key === 'Escape') wake('home') }}>
+      <div className="ambient-face">
+        <button autoFocus className="wake" aria-label={text.wake} onClick={() => wake('home')} />
         <span>{date.format(now)}</span>
         <time dateTime={new Date(now).toISOString()}>{time.format(now)}</time>
         {selected && departure && leave !== null && (
@@ -41,10 +42,9 @@ export default function Standby({ departures, language, style, notes, wake }: Pr
         <Weather language={language} compact />
         <span className="ambient-status">
           <Calendar language={language} compact />
-          {notes && <Notes language={language} compact />}
+          {notes && <Notes language={language} compact openNotes={() => wake('notes')} />}
         </span>
-        <span className="wake-label">{messages[language].wake}</span>
-      </button>
+      </div>
     </div>
   )
 }
