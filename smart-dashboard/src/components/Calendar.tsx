@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Lock } from 'lucide-react'
+import { CalendarDays, Lock } from 'lucide-react'
 import { useDisplayKey } from '../useDisplayKey'
 import { formats, messages, parisDay } from '../i18n'
 import type { Language } from '../i18n'
@@ -18,10 +18,11 @@ function occursOn(event: Event, day: string) {
     (event.start.startsWith(day) || event.end.slice(0, 19) > `${day}T00:00:00`)
 }
 
-type Props = { language: Language; openCalendar?: () => void }
+type Props = { language: Language; openCalendar?: () => void; compact?: boolean }
 
-export default function Calendar({ language, openCalendar }: Props) {
+export default function Calendar({ language, openCalendar, compact }: Props) {
   const [key, changeKey] = useDisplayKey('calendar')
+  if (compact) return key ? <Events language={language} token={key} compact /> : null
   const text = messages[language]
   if (openCalendar) return key ? <Events language={language} token={key} openCalendar={openCalendar} /> : null
   return <>
@@ -41,12 +42,18 @@ export default function Calendar({ language, openCalendar }: Props) {
   </>
 }
 
-function Events({ language, openCalendar, token }: Props & { token: string }) {
+function Events({ language, openCalendar, token, compact }: Props & { token: string }) {
   const headers = useMemo(() => ({ 'X-Calendar-Key': token }), [token])
   const { data, failed } = useFeed<Agenda>('/api/calendar', refreshInterval, 0, headers)
-  const today = parisDay.format(useNow())
+  const now = useNow()
+  const today = parisDay.format(now)
   const text = messages[language]
   const { date, time, number } = formats[language]
+  if (compact) {
+    const next = data?.enabled && data.events.find(event => occursOn(event, today) && Date.parse(event.end) > now)
+    return next ? <span><CalendarDays />{text.calendar} · {next.all_day ? text.allDay :
+      Date.parse(next.start) <= now ? text.ongoing : time.format(Date.parse(next.start))}</span> : null
+  }
   if (!data?.enabled) {
     if (openCalendar) return null
     return <p>{failed ? text.calendarError : data ? text.setupCalendar : text.loading}</p>

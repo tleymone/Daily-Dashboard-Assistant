@@ -8,6 +8,10 @@ export function isLanguage(value: unknown): value is Language {
 
 const english = {
   home: 'My day',
+  standby: 'Show full-screen clock',
+  standbyStyle: 'Standby screen',
+  standbyStyles: { minimal: 'Minimal', landscape: 'Landscape · left', centered: 'Landscape · centered' },
+  wake: 'Return to widgets',
   calendar: 'Calendar',
   setupCalendar: 'Set CALENDAR_URLS on the server to connect Google or iCloud calendars.',
   calendarError: 'Cannot load calendars. Check your display key and connection.',
@@ -48,6 +52,7 @@ const english = {
   noDepartures: 'No departures announced',
   noRerDepartures: 'No upcoming RER B departures announced at this station.',
   leaveNow: 'Leave now',
+  leaveAt: (time: string) => `Leave at ${time}`,
   chooseTrain: 'When to leave? Tap a train',
   plan: (leave: string, train: string) => `Leave at ${leave} · RER at ${train}`,
   trainAt: (train: string) => `RER at ${train}`,
@@ -90,6 +95,10 @@ export const messages: Record<Language, Messages> = {
   en: english,
   fr: {
     home: 'Ma journée',
+    standby: 'Afficher l’horloge en plein écran',
+    standbyStyle: 'Écran de veille',
+    standbyStyles: { minimal: 'Minimaliste', landscape: 'Paysage · à gauche', centered: 'Paysage · centré' },
+    wake: 'Revenir aux widgets',
     calendar: 'Agenda',
     setupCalendar: 'Configurez CALENDAR_URLS sur le serveur pour connecter vos agendas Google ou iCloud.',
     calendarError: 'Chargement impossible. Vérifiez la clé d’affichage et la connexion.',
@@ -130,6 +139,7 @@ export const messages: Record<Language, Messages> = {
     noDepartures: 'Aucun départ annoncé',
     noRerDepartures: 'Aucun départ de RER B annoncé à cette gare pour le moment.',
     leaveNow: 'Pars maintenant',
+    leaveAt: (time) => `Pars à ${time}`,
     chooseTrain: 'Quand partir ? Touche un train',
     plan: (leave, train) => `Pars à ${leave} · RER à ${train}`,
     trainAt: (train) => `RER à ${train}`,

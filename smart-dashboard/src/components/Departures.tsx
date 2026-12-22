@@ -1,43 +1,8 @@
-import { useState } from 'react'
 import { ArrowUpRight, ArrowDownRight, HelpCircle, RefreshCw, X } from 'lucide-react'
 import { formats, messages } from '../i18n'
 import type { Language } from '../i18n'
-import { useFeed } from '../useFeed'
+import { directions, leaveTime, trainKey, type Board, type DepartureFeed, type Train } from '../useDepartures'
 import { useNow } from '../useNow'
-
-const directions = ['north', 'south', 'unknown'] as const
-type Direction = (typeof directions)[number]
-interface Train {
-  journey_id?: string | null
-  travel_minutes?: number | null
-  destination: string
-  direction: Direction
-  status: string | null
-  time: string
-  platform?: string | null
-}
-interface Board {
-  station: string
-  walk_minutes?: number
-  leave_buffer_minutes?: number
-  departures: Train[]
-}
-function nextRefresh({ departures }: Board) {
-  const now = Date.now()
-  const first = departures.find((t) => Date.parse(t.time) > now)
-  if (!first) return 60000
-  const wait = Date.parse(first.time) - now
-  const interval = wait <= 120000 ? 30000 : wait <= 600000 ? 60000 : 120000
-  return Math.min(wait + 1000, interval)
-}
-
-function trainKey(train: Train) {
-  return train.journey_id || `${train.time}/${train.destination}`
-}
-
-function leaveTime(train: Train, board: Board) {
-  return Date.parse(train.time) - ((board.walk_minutes ?? 6) + (board.leave_buffer_minutes ?? 2)) * 60000
-}
 
 function Row({
   extra,
@@ -98,15 +63,13 @@ function Row({
   )
 }
 
-export default function Departures({ rows, language }: { rows: number; language: Language }) {
+export default function Departures({ rows, language, feed }: { rows: number; language: Language; feed: DepartureFeed }) {
   const text = messages[language]
   const { time } = formats[language]
   const now = useNow()
-  const { data, at, failed, busy, refresh } = useFeed('/api/next_departures', nextRefresh)
+  const { data, at, failed, busy, refresh, select, selected } = feed
   const upcoming = data?.departures.filter((t) => Date.parse(t.time) > now) ?? []
-  const [selection, select] = useState<string | null>(null)
-  const selected = upcoming.find((train) => trainKey(train) === selection)
-  const leave = selected && data ? leaveTime(selected, data) : null
+  const leave = selected && data && upcoming.includes(selected) ? leaveTime(selected, data) : null
   const trainTime = selected && time.format(Date.parse(selected.time))
   return (
     <section className="board">

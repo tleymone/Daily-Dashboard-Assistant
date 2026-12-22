@@ -15,13 +15,15 @@ import {
   Sun,
 } from 'lucide-react'
 import Clock from './components/Clock'
+import Standby from './components/Standby'
 import Calendar from './components/Calendar'
 import Notes from './components/Notes'
 import Departures from './components/Departures'
+import { useDepartures } from './useDepartures'
 import Weather from './components/Weather'
 import { isLanguage, languageNames, messages } from './i18n'
 import type { Language } from './i18n'
-import { defaultPreferences, parsePreferences, rowOptions, themes, usePreferences } from './preferences'
+import { defaultPreferences, parsePreferences, rowOptions, standbyStyles, themes, usePreferences } from './preferences'
 
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
 const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays, notes: StickyNote }
@@ -40,6 +42,30 @@ export default function App() {
     }),
   })
   const [editing, setEditing] = useState(false)
+  const [standby, setStandby] = useState(false)
+  const departures = useDepartures()
+  useEffect(() => {
+    if (editing || standby) return
+    const hub = matchMedia('(min-width: 960px) and (max-width: 1100px) and (min-height: 540px) and (max-height: 680px)')
+    let timer: number
+    function resetTimer() {
+      clearTimeout(timer)
+      if (hub.matches) {
+        timer = window.setTimeout(() => {
+          if (!document.activeElement?.matches('input, textarea, select')) setStandby(true)
+        }, 300_000)
+      }
+    }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin', 'focusout', 'scroll']
+    events.forEach(event => window.addEventListener(event, resetTimer, true))
+    hub.addEventListener('change', resetTimer)
+    resetTimer()
+    return () => {
+      clearTimeout(timer)
+      events.forEach(event => window.removeEventListener(event, resetTimer, true))
+      hub.removeEventListener('change', resetTimer)
+    }
+  }, [editing, standby])
   const [page, setPage] = useState<keyof typeof pages>('home')
   const grid = useRef<HTMLDivElement>(null)
   const previousPage = useRef(page)
@@ -106,7 +132,7 @@ export default function App() {
   function startSwipe(event: TouchEvent) {
     swipeStart.current = null
     if (editing || event.touches.length !== 1) return
-    if (event.target instanceof Element && event.target.closest('.hourly, button, input, select')) return
+    if (event.target instanceof Element && event.target.closest('.hourly, button:not(.start-standby), input, select')) return
 
     const { clientX: x, clientY: y } = event.touches[0]
     swipeStart.current = { x, y }
@@ -128,7 +154,9 @@ export default function App() {
 
   return (
     <main data-theme={prefs.theme}>
-      <div className="shell">
+      {standby && <Standby departures={departures} language={language} style={prefs.standbyStyle} notes={serverConfig.notes_enabled === true}
+        wake={() => { openPage('home'); setStandby(false); window.scrollTo(0, 0) }} />}
+      <div className="shell" hidden={standby}>
         <header>
           <nav aria-label={text.title}>
             {navigation.map((id) => {
@@ -184,6 +212,16 @@ export default function App() {
               {languageNames.fr}
             </option>
           </select>
+            </div>
+            <div>
+              <label>
+                {text.standbyStyle}
+                <select value={prefs.standbyStyle} onChange={event => {
+                  save({ standbyStyle: standbyStyles[event.target.selectedIndex] })
+                }}>
+                  {standbyStyles.map(style => <option key={style} value={style}>{text.standbyStyles[style]}</option>)}
+                </select>
+              </label>
             </div>
             <h2>{text.home}</h2>
             {available.map((id, index) => (
@@ -245,13 +283,16 @@ export default function App() {
         >
           {page === 'home' && !visible.length && <button onClick={() => setEditing(true)}>{text.addWidgets}</button>}
           {(page === 'home' ? visible : [page]).map((id) => {
+            if (standby) return null
             if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
             if (id === 'notes') return <Notes key={id} language={language}
               openNotes={page === 'home' ? () => openPage('notes') : undefined} />
-            if (id === 'trains') return <Departures key={id} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
+            if (id === 'trains') return <Departures key={id} feed={departures} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
 
             return (
               <section key={id} className={id}>
+                {id === 'clock' && !editing && <button className="start-standby" aria-label={text.standby}
+                  onClick={() => setStandby(true)} />}
                 {id === 'weather' ? <Weather language={language} /> : <Clock language={language} openCalendar={() => setPage('calendar')} />}
               </section>
             )

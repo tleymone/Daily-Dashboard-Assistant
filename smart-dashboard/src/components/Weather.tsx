@@ -65,13 +65,20 @@ function condition(code: number, day: boolean): [keyof Messages['conditions'], s
   return ['unknown', cloudy]
 }
 
-export default function Weather({ language }: { language: Language }) {
+export default function Weather({ language, compact }: { language: Language; compact?: boolean }) {
   const text = messages[language]
   const { number, dateTime, forecastDate, weekday, localHour } = formats[language]
   const { data, at, failed, busy, refresh } = useFeed('/api/weather', interval, 60 * 60 * 1000)
   const [label, icon] = condition(data?.weather_code ?? 100, data?.is_day === 1)
   const today = data?.days?.[0]
   const degrees = (value: number | null) => value == null ? '—' : `${number.format(Math.round(value))}°`
+  if (compact) return <span className="ambient-weather">
+    {data ? <>
+      <img src={icon} alt="" />
+      <strong>{degrees(data.current_temp)}</strong>
+      <span>{text.conditions[label]}<br />{data.city}</span>
+    </> : failed ? text.weatherUnavailable : text.loading}
+  </span>
   // Open-Meteo returns Paris wall times without offsets. Preserve them on any device.
   const clock = (value: string) => localHour.format(new Date(`${value}Z`))
   const metrics = [
