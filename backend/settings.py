@@ -41,7 +41,6 @@ class Settings:
     default_widget_order: tuple[str, ...] = WIDGETS
     default_hidden_widgets: tuple[str, ...] = ()
     home_train_rows: int = 3
-    default_train_rows: int = 4
 
     @property
     def notes_enabled(self) -> bool:
@@ -87,8 +86,5 @@ class Settings:
             default_hidden_widgets=widgets_from_env("DASHBOARD_DEFAULT_HIDDEN_WIDGETS"),
             home_train_rows=integer_from_env(
                 "DASHBOARD_HOME_TRAIN_ROWS", cls.home_train_rows, 6, minimum=1
-            ),
-            default_train_rows=integer_from_env(
-                "DASHBOARD_DEFAULT_TRAIN_ROWS", cls.default_train_rows, 6, minimum=3
             ),
         )

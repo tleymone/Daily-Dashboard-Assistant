@@ -75,7 +75,6 @@ async def get_config(request: Request) -> dict[str, str | int | bool | tuple[str
         "default_widget_order": settings.default_widget_order,
         "default_hidden_widgets": settings.default_hidden_widgets,
         "home_train_rows": settings.home_train_rows,
-        "default_train_rows": settings.default_train_rows,
     }
 
 

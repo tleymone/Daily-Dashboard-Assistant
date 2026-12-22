@@ -23,7 +23,7 @@ import { useDepartures } from './useDepartures'
 import Weather from './components/Weather'
 import { isLanguage, languageNames, messages } from './i18n'
 import type { Language } from './i18n'
-import { defaultPreferences, parsePreferences, rowOptions, standbyStyles, themes, usePreferences } from './preferences'
+import { defaultPreferences, parsePreferences, standbyStyles, themes, usePreferences } from './preferences'
 
 const themeIcons = { auto: Monitor, light: Sun, dark: Moon }
 const pages = { home: House, weather: CloudSun, trains: TrainFront, calendar: CalendarDays, notes: StickyNote }
@@ -38,7 +38,6 @@ export default function App() {
       theme: serverConfig.default_theme,
       order: serverConfig.default_widget_order,
       hidden: serverConfig.default_hidden_widgets,
-      rows: serverConfig.default_train_rows,
     }),
   })
   const [editing, setEditing] = useState(false)
@@ -118,6 +117,10 @@ export default function App() {
   }
 
   useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page, editing])
+
+  useLayoutEffect(() => {
     const direction = pageOrder.indexOf(page) - pageOrder.indexOf(previousPage.current)
     previousPage.current = page
     if (!direction || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
@@ -155,7 +158,7 @@ export default function App() {
   return (
     <main data-theme={prefs.theme}>
       {standby && <Standby departures={departures} language={language} style={prefs.standbyStyle} notes={serverConfig.notes_enabled === true}
-        wake={() => { openPage('home'); setStandby(false); window.scrollTo(0, 0) }} />}
+        wake={target => { openPage(target); setStandby(false); window.scrollTo(0, 0) }} />}
       <div className="shell" hidden={standby}>
         <header>
           <nav aria-label={text.title}>
@@ -176,59 +179,41 @@ export default function App() {
           </button>
         </header>
         {editing && (
-          <section className="settings" aria-label={text.widgetSettings}>
-            <div>
-          <div className="switch" role="group" aria-label={text.theme}>
-            {themes.map((theme) => {
-              const Icon = themeIcons[theme]
-              const label = text.themes[theme]
-              return (
-                <button
-                  key={theme}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={prefs.theme === theme}
-                  onClick={() => save({ theme })}
-                >
-                  <Icon />
-                </button>
-              )
-            })}
-          </div>
-          <select
-            aria-label={text.language}
-            title={text.language}
-            value={prefs.language ?? ''}
-            onChange={(event) => {
-              const value = event.target.value
-              save({ language: isLanguage(value) ? value : null })
-            }}
-          >
-            <option value="">{text.serverDefault}</option>
-            <option value="en" lang="en">
-              {languageNames.en}
-            </option>
-            <option value="fr" lang="fr">
-              {languageNames.fr}
-            </option>
-          </select>
-            </div>
-            <div>
-              <label>
-                {text.standbyStyle}
-                <select value={prefs.standbyStyle} onChange={event => {
-                  save({ standbyStyle: standbyStyles[event.target.selectedIndex] })
-                }}>
-                  {standbyStyles.map(style => <option key={style} value={style}>{text.standbyStyles[style]}</option>)}
-                </select>
-              </label>
-            </div>
-            <h2>{text.home}</h2>
+          <div className="settings">
+            <section>
+              <h2>{text.theme}</h2>
+              <div className="choices" role="group" aria-label={text.theme}>
+                {themes.map(theme => {
+                  const Icon = themeIcons[theme]
+                  return <button key={theme} aria-pressed={prefs.theme === theme}
+                    onClick={() => save({ theme })}><Icon />{text.themes[theme]}</button>
+                })}
+              </div>
+              <h2>{text.standbyStyle}</h2>
+              <div className="choices" role="group" aria-label={text.standbyStyle}>
+                {standbyStyles.map(standbyStyle => (
+                  <button key={standbyStyle} aria-pressed={prefs.standbyStyle === standbyStyle}
+                    onClick={() => save({ standbyStyle })}>{text.standbyStyles[standbyStyle]}</button>
+                ))}
+              </div>
+              <h2>{text.language}</h2>
+              <div className="choices" role="group" aria-label={text.language}>
+                {([null, 'fr', 'en'] as const).map(language => (
+                  <button key={language ?? 'default'} lang={language ?? undefined}
+                    aria-pressed={prefs.language === language} onClick={() => save({ language })}>
+                    {language ? languageNames[language] : text.serverDefault}
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section>
+            <h2>{text.widgetSettings}</h2>
             {available.map((id, index) => (
-              <div key={id}>
+              <div className="widget-option" key={id}>
                 <label>
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={!prefs.hidden.includes(id)}
                     onChange={(event) =>
                       save({
@@ -256,26 +241,13 @@ export default function App() {
                 </button>
               </div>
             ))}
-            <div>
-              <label>
-                {text.trainsPerDirection}
-                <select
-                  value={prefs.rows}
-                  onChange={(event) => save({ rows: Number(event.target.value) })}
-                >
-                  {rowOptions.map((rows) => (
-                    <option key={rows}>{rows}</option>
-                  ))}
-                </select>
-              </label>
-              <button onClick={reset}>
-                {text.reset}
-              </button>
-            </div>
-          </section>
+            <button className="reset" onClick={reset}>{text.reset}</button>
+            </section>
+          </div>
         )}
         <div
           ref={grid}
+          hidden={editing}
           className={`grid ${page === 'home' ? 'overview' : 'detail'}`}
           onTouchStart={startSwipe}
           onTouchEnd={finishSwipe}
@@ -287,7 +259,7 @@ export default function App() {
             if (id === 'calendar') return <section key={id} className="agenda"><Calendar language={language} /></section>
             if (id === 'notes') return <Notes key={id} language={language}
               openNotes={page === 'home' ? () => openPage('notes') : undefined} />
-            if (id === 'trains') return <Departures key={id} feed={departures} rows={page === 'home' ? homeRows : prefs.rows} language={language} />
+            if (id === 'trains') return <Departures key={id} feed={departures} rows={page === 'home' ? homeRows : undefined} language={language} />
 
             return (
               <section key={id} className={id}>

@@ -6,7 +6,6 @@ const widgets = ['clock', 'weather', 'trains', 'notes'] as const
 type Widget = (typeof widgets)[number]
 export const themes = ['auto', 'light', 'dark'] as const
 type Theme = (typeof themes)[number]
-export const rowOptions = [3, 4, 5, 6]
 export const standbyStyles = ['minimal', 'landscape', 'centered'] as const
 export type StandbyStyle = (typeof standbyStyles)[number]
 
@@ -17,7 +16,6 @@ interface Preferences {
   language: Language | null
   order: Widget[]
   hidden: Widget[]
-  rows: number
 }
 
 type PreferenceValues = Partial<Record<keyof Preferences, unknown>>
@@ -29,7 +27,6 @@ export const defaultPreferences: Preferences = {
   language: null,
   order: [...widgets],
   hidden: [],
-  rows: 4,
 }
 
 const storageKey = 'dashboard.v1'
@@ -43,7 +40,7 @@ function isTheme(value: unknown): value is Theme {
 }
 
 export function parsePreferences(values: PreferenceValues): Partial<Preferences> {
-  const { name, theme, language, order, hidden, rows } = values
+  const { name, theme, language, order, hidden } = values
   const preferences: Partial<Preferences> = {}
   if (typeof name === 'string') preferences.name = name.slice(0, 24)
   if (isTheme(theme)) preferences.theme = theme
@@ -54,7 +51,6 @@ export function parsePreferences(values: PreferenceValues): Partial<Preferences>
     preferences.order = [...order, ...widgets.filter((id) => !order.includes(id))]
   }
   if (Array.isArray(hidden)) preferences.hidden = hidden.filter(isWidget)
-  if (typeof rows === 'number' && rowOptions.includes(rows)) preferences.rows = rows
   return preferences
 }
 

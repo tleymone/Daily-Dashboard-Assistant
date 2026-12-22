@@ -38,7 +38,6 @@ Open the dashboard at <http://localhost:8000>. By default, the port is published
 | `NOTES_WRITE_KEY` | empty | Secret for adding notes via the API. |
 | `NOTES_DISPLAY_KEY` | empty | Separate secret for reading and deleting shared notes. |
 | `DASHBOARD_HOME_TRAIN_ROWS` | `3` | Maximum departures per direction on the home page (1–6). |
-| `DASHBOARD_DEFAULT_TRAIN_ROWS` | `4` | Default maximum departures per direction in the detailed RER B view (3–6). |
 | `DASHBOARD_BIND_ADDRESS` | `0.0.0.0` | Host address on which Compose publishes the port. |
 
 After changing `.env`, run `docker compose up -d` to apply the new configuration. Saved browser preferences override the corresponding server defaults. Use **Reset** to follow the server defaults again for all preferences except language; use **Server default** in the language selector to reset that choice.
@@ -47,7 +46,7 @@ Run `docker compose ps` to check the service's health. `/health` checks that the
 
 ## Use the dashboard
 
-- Use **Widgets** to hide or reorder cards and show three to six trains per direction. The browser saves your preferences, including the theme.
+- Use **Settings** to choose a theme, standby screen and visible home widgets. The compact Nest Hub layout fixes widget positions. Other layouts also support reordering. The RER B page lists all upcoming departures returned by the provider; scroll for later trains. The old `DASHBOARD_DEFAULT_TRAIN_ROWS` setting and saved row counts are ignored.
 - Use the **Language** selector to choose English or French for this browser. Choose **Server default** to follow `DASHBOARD_DEFAULT_LANGUAGE`.
 - The browser expires departures to the second. Unrecognized destinations appear under **Direction unconfirmed**. Canceled trains remain marked until their scheduled departure time.
 - The browser refreshes departures based on the next train and refreshes weather every 20 minutes. The server shares cached results across requests for up to 60 seconds for trains and 10 minutes for weather. The refresh buttons also use these caches.

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Lock, StickyNote, Trash2 } from 'lucide-react'
+import { ChevronRight, Lock, StickyNote, Trash2 } from 'lucide-react'
 import { formats, messages, type Language } from '../i18n'
 import { useFeed } from '../useFeed'
 import { useDisplayKey } from '../useDisplayKey'
@@ -11,7 +11,7 @@ type Props = { language: Language; openNotes?: () => void; compact?: boolean }
 
 export default function Notes({ language, openNotes, compact }: Props) {
   const [key, changeKey] = useDisplayKey('notes')
-  if (compact) return key ? <NoteList language={language} token={key} compact /> : null
+  if (compact) return key ? <NoteList language={language} token={key} compact openNotes={openNotes} /> : null
   const text = messages[language].notes
 
   return (
@@ -39,7 +39,11 @@ function NoteList({ language, token, openNotes, compact }: Props & { token: stri
   const [pending, setPending] = useState<number>()
   const [error, setError] = useState(false)
   const text = messages[language].notes
-  if (compact) return data?.length ? <span><StickyNote />{messages[language].widgets.notes} · {formats[language].number.format(data.length)}</span> : null
+  if (compact) return data?.length ? (
+    <button onClick={openNotes} title={text.viewAll}>
+      <StickyNote />{messages[language].widgets.notes} · {formats[language].number.format(data.length)}
+    </button>
+  ) : null
 
   async function remove(id: number) {
     setPending(id)
@@ -59,11 +63,11 @@ function NoteList({ language, token, openNotes, compact }: Props & { token: stri
 
   return <>
     {openNotes && data && data.length > 0 && (
-      <button className="notes-summary" onClick={openNotes}>
+      <button className="notes-summary" onClick={openNotes} title={text.viewAll}>
         <StickyNote aria-hidden="true" />
         <strong>{text.count(data.length, formats[language].number.format(data.length))}</strong>
-        <span className="note-preview">{data[0].text}</span>
-        <span>{text.viewAll}</span>
+        {data.slice(0, 2).map(note => <span className="note-preview" key={note.id}>{note.text}</span>)}
+        <ChevronRight aria-hidden="true" />
       </button>
     )}
     <div aria-live="polite">
@@ -72,7 +76,7 @@ function NoteList({ language, token, openNotes, compact }: Props & { token: stri
       {data?.length === 0 && <p>{text.empty}</p>}
       {data?.map((note) => (
         <article key={note.id}>
-          <div>{note.text}<time dateTime={note.created_at}>{formats[language].dateTime.format(new Date(note.created_at))}</time></div>
+          <div><span>{note.text}</span><time dateTime={note.created_at}>{formats[language].dateTime.format(new Date(note.created_at))}</time></div>
           <button disabled={pending !== undefined} title={text.remove} aria-label={`${text.remove} : ${note.text}`}
             onClick={() => remove(note.id)}><Trash2 /></button>
         </article>

@@ -43,7 +43,9 @@ function Row({
         <time dateTime={train.time}>{time.format(departureAt)}</time>
       </button>
       <div>
-        {cdg2 ? <><span className="full-destination">{train.destination}</span><span className="compact-destination">CDG 2</span></> : train.destination}
+        <span className="destination">
+          {cdg2 ? <><span className="full-destination">{train.destination}</span><span className="compact-destination">CDG 2</span></> : train.destination}
+        </span>
         {train.platform && <small>{text.platform(train.platform)}</small>}
         {status === 'delayed' && <small className="warning">{text.delayed}</small>}
         {train.travel_minutes != null && (
@@ -63,7 +65,7 @@ function Row({
   )
 }
 
-export default function Departures({ rows, language, feed }: { rows: number; language: Language; feed: DepartureFeed }) {
+export default function Departures({ rows, language, feed }: { rows?: number; language: Language; feed: DepartureFeed }) {
   const text = messages[language]
   const { time } = formats[language]
   const now = useNow()
@@ -109,7 +111,7 @@ export default function Departures({ rows, language, feed }: { rows: number; lan
           {directions.map((dir) => {
             const trains = upcoming.filter((t) => (t.direction ?? 'unknown') === dir)
             const walkingCutoff = now + (data.walk_minutes ?? 6) * 60000
-            const extraRows = Math.min(3, trains.filter(t => Date.parse(t.time) < walkingCutoff).length)
+            const extraRows = rows ? Math.min(3, trains.filter(t => Date.parse(t.time) < walkingCutoff).length) : 0
             if (dir === 'unknown' && !trains.length) return null
             const Icon =
               dir === 'north' ? ArrowUpRight : dir === 'south' ? ArrowDownRight : HelpCircle
@@ -121,9 +123,9 @@ export default function Departures({ rows, language, feed }: { rows: number; lan
                 </h4>
                 {trains.length ? (
                   <ul>
-                    {trains.slice(0, rows + extraRows).map((train, index) => (
+                    {(rows ? trains.slice(0, rows + extraRows) : trains).map((train, index) => (
                       <Row
-                        extra={index >= rows}
+                        extra={rows !== undefined && index >= rows}
                         key={trainKey(train)}
                         selected={selected === train}
                         onSelect={() => select(selected === train ? null : trainKey(train))}

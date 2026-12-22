@@ -92,7 +92,6 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
             "DASHBOARD_DEFAULT_WIDGET_ORDER": " trains,unknown,trains,clock ",
             "DASHBOARD_DEFAULT_HIDDEN_WIDGETS": " weather,unknown ",
             "DASHBOARD_HOME_TRAIN_ROWS": "5",
-            "DASHBOARD_DEFAULT_TRAIN_ROWS": "9",
         }
         transport = httpx.ASGITransport(app=app)
         with patch.dict(os.environ, env, clear=True):
@@ -110,7 +109,6 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
                 "default_widget_order": ["trains", "clock", "weather", "notes"],
                 "default_hidden_widgets": ["weather"],
                 "home_train_rows": 5,
-                "default_train_rows": 6,
             },
         )
 
