@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy dashboard from main
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=dashboard-deploy
+Environment="GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15"
+ExecStart=/usr/local/sbin/dashboard-deploy
+TimeoutStartSec=15min

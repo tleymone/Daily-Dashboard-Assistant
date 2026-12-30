@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd /srv/projects/daily-dashboard-assistant
+[[ $(git branch --show-current) == main && -z $(git status --porcelain) ]] ||
+    { echo "Expected a clean main branch" >&2; exit 1; }
+git fetch -q origin main
+target=$(git rev-parse origin/main)
+state=/var/lib/dashboard-deploy/revision
+if [[ $(git rev-parse HEAD) == "$target" && -f $state && $(cat "$state") == "$target" ]]; then
+    exit 0
+fi
+git merge-base --is-ancestor HEAD "$target"
+git merge --ff-only --no-overwrite-ignore "$target"
+docker compose up -d --build --wait --wait-timeout 120
+curl -fsS --max-time 10 --retry 4 --retry-connrefused -o /dev/null http://127.0.0.1:3000/health
+echo "$target" > "$state"
+echo "Deployed $target"

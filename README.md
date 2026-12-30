@@ -135,3 +135,20 @@ npm run build  # includes TypeScript type checking
 Python dependencies are pinned in `backend/requirements.txt`. When updating them, verify that they install in a fresh virtual environment and rerun the tests.
 
 Data sources: [Île-de-France Mobilités / PRIM](https://prim.iledefrance-mobilites.fr/) and [Open-Meteo](https://open-meteo.com/). Weather icons: [Meteocons](https://github.com/basmilius/weather-icons) (MIT license).
+
+## VPS · dashboard-deploy
+
+2026-12-30: The user requested automatic updates after merges. A systemd timer checks origin/main every two minutes. A clean, fast-forwardable main checkout is required. Compose rebuilds and a local HTTP check gates the revision marker. Failures retry without automatic rollback. Only enable after provisioning SSH, Compose settings and persistent storage. Review changes to the deployment units and reinstall manually.
+
+```bash
+cd /srv/projects/daily-dashboard-assistant
+install -m 755 ops/dashboard-deploy /usr/local/sbin/
+install -m 644 ops/dashboard-deploy.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl start dashboard-deploy.service
+systemctl enable --now dashboard-deploy.timer
+journalctl -u dashboard-deploy.service -n 40
+cat /var/lib/dashboard-deploy/revision
+```
+
+`systemctl disable --now dashboard-deploy.timer` — pause future checks.
