@@ -14,6 +14,9 @@ from backend.main import app
 
 class Approval(unittest.TestCase):
     def test_device_session(self):
+        key_file = Path(self.enterContext(tempfile.TemporaryDirectory())) / "key"
+        key_file.write_bytes(b"a" * 32)
+        self.enterContext(patch.dict("os.environ", APP_DATABASE_KEY=str(key_file)))
         key = ec.generate_private_key(ec.SECP256R1())
         raw = key.public_key().public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint

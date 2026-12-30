@@ -15,8 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/*.py ./backend/
 COPY --from=frontend /app/dist ./backend/frontend
 RUN install -d -o 10001 -g 10001 /app/data
+ENV APP_DATABASE_KEY=/run/secrets/database_key
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
     CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "backend.storage", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

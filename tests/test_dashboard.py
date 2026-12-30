@@ -50,6 +50,9 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
             patch("backend.notes.DATABASE", Path(folder) / "notes.db"),
             patch.dict(os.environ, env, clear=True),
         ):
+            key_file = Path(folder) / "key"
+            key_file.write_bytes(b"a" * 32)
+            os.environ["APP_DATABASE_KEY"] = str(key_file)
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://dashboard"
             ) as client:

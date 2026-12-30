@@ -1,5 +1,6 @@
 .env
 /data/
+/private/
 .env.*
 !.env.example
 *.pem

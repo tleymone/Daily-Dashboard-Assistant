@@ -1,5 +1,6 @@
 services:
   dashboard:
+    secrets: [database_key]
     build: .
     volumes:
       - notes:/app/data
@@ -27,3 +28,7 @@ services:
 
 volumes:
   notes:
+
+secrets:
+  database_key:
+    file: ./private/database.key
