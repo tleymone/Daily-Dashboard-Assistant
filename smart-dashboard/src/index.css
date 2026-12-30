@@ -10,6 +10,24 @@ ul,
 p {
   margin: 0;
 }
+/* Cast can composite transparent pages over black before main mounts. */
+#root > [role='status'],
+#root > [role='alert'] {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  align-content: center;
+  gap: 1.5rem;
+  padding: 5vw;
+  background: #201e20;
+  color: #fff4e6;
+  text-align: center;
+  font: 600 clamp(18px, 2.5vw, 32px)/1.4 'Nunito Sans Variable', sans-serif;
+}
+#root > [role='status'] code {
+  color: #ffae83;
+  font-size: min(5vw, 48px);
+}
 main {
   overflow-x: clip;
   color-scheme: light dark;
