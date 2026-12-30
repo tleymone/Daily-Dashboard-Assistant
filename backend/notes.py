@@ -25,13 +25,14 @@ class Note(Message):
 
 
 @contextmanager
-def database(request: Request, key: str):
+def database(request: Request, key: str = ""):
     settings: Settings = request.app.state.settings
     if not settings.notes_enabled:
         raise HTTPException(503, "Notes are disabled")
-    expected = settings.notes_write_key if request.method == "POST" else settings.notes_display_key
-    if not compare_digest(key.encode(), expected.encode()):
-        raise HTTPException(403, "Invalid notes key")
+    if request.method == "POST" and not compare_digest(
+        key.encode(), settings.notes_write_key.encode()
+    ):
+        raise HTTPException(403, "Invalid writer credential")
     DATABASE.parent.mkdir(exist_ok=True)
     with closing(sqlite3.connect(DATABASE)) as db, db:
         db.row_factory = sqlite3.Row
@@ -43,9 +44,9 @@ def database(request: Request, key: str):
 
 
 @router.get("")
-def list_notes(request: Request, response: Response, key: Key = "") -> list[Note]:
+def list_notes(request: Request, response: Response) -> list[Note]:
     response.headers["Cache-Control"] = "no-store"
-    with database(request, key) as db:
+    with database(request) as db:
         return [Note(**row) for row in db.execute("SELECT * FROM notes ORDER BY id DESC")]
 
 
@@ -60,6 +61,6 @@ def add_note(request: Request, message: Message, key: Key = "") -> Note:
 
 
 @router.delete("/{note_id}", status_code=204)
-def delete_note(request: Request, note_id: int, key: Key = "") -> None:
-    with database(request, key) as db:
+def delete_note(request: Request, note_id: int) -> None:
+    with database(request) as db:
         db.execute("DELETE FROM notes WHERE id = ?", (note_id,))

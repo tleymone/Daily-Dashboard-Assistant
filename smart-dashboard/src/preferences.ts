@@ -54,7 +54,7 @@ export function parsePreferences(values: PreferenceValues): Partial<Preferences>
   return preferences
 }
 
-function readPreferences(): Partial<Preferences> {
+export function readPreferences(): Partial<Preferences> {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
     if (!stored || typeof stored !== 'object') return {}

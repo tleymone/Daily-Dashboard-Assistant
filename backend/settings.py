@@ -23,12 +23,10 @@ def widgets_from_env(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...
 class Settings:
     calendar_urls: tuple[str, ...] = field(default=(), repr=False)
     calendar_accounts: tuple[str, ...] = field(default=(), repr=False)
-    calendar_display_key: str = field(default="", repr=False)
     station: str = "Bourg-la-Reine"
     weather_city: str | None = None
     prim_api_key: str = field(default="", repr=False)
     notes_write_key: str = field(default="", repr=False)
-    notes_display_key: str = field(default="", repr=False)
 
     stop_area_id: str = "43097"
     line_ref: str = "STIF:Line::C01743:"
@@ -44,11 +42,7 @@ class Settings:
 
     @property
     def notes_enabled(self) -> bool:
-        return bool(
-            self.notes_write_key
-            and self.notes_display_key
-            and self.notes_write_key != self.notes_display_key
-        )
+        return bool(self.notes_write_key)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -60,12 +54,10 @@ class Settings:
             calendar_accounts=tuple(
                 value.strip() for value in os.getenv("CALENDAR_ACCOUNTS", "").split(",")
             ),
-            calendar_display_key=os.getenv("CALENDAR_DISPLAY_KEY", "").strip(),
             station=os.getenv("TRANSPORT_STATION_NAME", cls.station).strip() or cls.station,
             weather_city=os.getenv("WEATHER_CITY", "").strip() or None,
             prim_api_key=os.getenv("PRIM_API_KEY", "").strip(),
             notes_write_key=os.getenv("NOTES_WRITE_KEY", "").strip(),
-            notes_display_key=os.getenv("NOTES_DISPLAY_KEY", "").strip(),
             stop_area_id=os.getenv("RER_B_STOP_AREA_ID", cls.stop_area_id).strip(),
             line_ref=os.getenv("RER_B_LINE_REF", cls.line_ref).strip(),
             excluded_destinations=tuple(

@@ -6,6 +6,22 @@ Use the expand button beside Customize to enter wall display mode. Navigation st
 
 ## Run with Docker
 
+Browser access requires HTTPS or localhost, Web Crypto and persistent IndexedDB.
+Compare the 24-character ID on the actual device before granting access:
+
+```sh
+docker compose exec dashboard python -m backend.devices pair ID "Kitchen"
+docker compose exec dashboard python -m backend.devices list
+docker compose exec dashboard python -m backend.devices revoke ID
+```
+
+Each approval grants access to the whole dashboard, including calendar, notes and
+deletion. Revocation invalidates sessions on the next request. The browser retries
+every 15 seconds while waiting and renews its eight-hour session after four hours.
+Clearing browser data or using a transient Cast profile requires fresh approval.
+Retire `NOTES_DISPLAY_KEY` and `CALENDAR_DISPLAY_KEY`; keep the writer credential
+private. Forward cookies, Origin and Host on `/api/` at the reverse proxy.
+
 Requirements: Docker and Docker Compose v2.
 
 ```sh
@@ -31,12 +47,10 @@ Open the dashboard at <http://localhost:8000>. By default, the port is published
 | `DASHBOARD_DEFAULT_NAME` | empty | Legacy setting; the clock no longer displays a greeting. |
 | `CALENDAR_URLS` | empty | Space-separated iCalendar subscription links (HTTPS or webcal). |
 | `CALENDAR_ACCOUNTS` | empty | Optional comma-separated account emails or labels in URL order. Use an empty slot for an unknown account. |
-| `CALENDAR_DISPLAY_KEY` | empty | Unique random display key. Without it, calendar access is denied. |
 | `DASHBOARD_DEFAULT_THEME` | `auto` | Default appearance: `auto` (system), `light`, or `dark`. |
 | `DASHBOARD_DEFAULT_WIDGET_ORDER` | `clock,weather,trains,notes` | Comma-separated home widget order. Omitted widgets follow in their built-in order. |
 | `DASHBOARD_DEFAULT_HIDDEN_WIDGETS` | empty | Comma-separated home widgets to hide: `clock`, `weather`, `trains`, or `notes`. |
 | `NOTES_WRITE_KEY` | empty | Secret for adding notes via the API. |
-| `NOTES_DISPLAY_KEY` | empty | Separate secret for reading and deleting shared notes. |
 | `DASHBOARD_HOME_TRAIN_ROWS` | `3` | Maximum departures per direction on the home page (1–6). |
 | `DASHBOARD_BIND_ADDRESS` | `0.0.0.0` | Host address on which Compose publishes the port. |
 
@@ -54,9 +68,8 @@ Run `docker compose ps` to check the service's health. `/health` checks that the
 
 ### Shared notes
 
-Set both keys in `.env` to distinct random values (run `openssl rand -hex 32` twice), then run `docker compose up -d --build`. Missing or identical keys disable notes. Use HTTPS outside localhost. Enter `NOTES_DISPLAY_KEY` once per trusted browser. The browser saves it in local storage; use the lock button to forget it. Rotate the key on the server to revoke access.
 
-To add a note, export `NOTES_WRITE_KEY` in the sending shell and run:
+Set a unique `NOTES_WRITE_KEY` to enable notes. Only approved browsers can read or delete them. To add a note, export `NOTES_WRITE_KEY` in the sending shell and run:
 
 ```sh
 curl -fsS http://localhost:8000/api/notes \
@@ -65,7 +78,7 @@ curl -fsS http://localhost:8000/api/notes \
   -d '{"text":"Take out the trash"}'
 ```
 
-`POST /api/notes` accepts 1–500 characters after trimming and returns the saved note (`id`, `text`, `created_at`) with status 201. Use the display key in the same header for `GET /api/notes` (newest first) and `DELETE /api/notes/{id}` (204). The widget refreshes every 15 seconds while visible. Confirming deletion removes the note for everyone.
+`POST /api/notes` accepts 1–500 characters after trimming and returns the saved note (`id`, `text`, `created_at`) with status 201. An approved session allows `GET /api/notes` (newest first) and `DELETE /api/notes/{id}` (204). The widget refreshes every 15 seconds while visible. Confirming deletion removes the note for everyone.
 
 SQLite stores notes in `data/notes.sqlite3` under the working directory. Compose mounts the `notes` volume at `/app/data`. Rebuilding preserves notes; `docker compose down -v` deletes the volume.
 
@@ -85,10 +98,9 @@ For Google Calendar, copy the secret address in iCal format under **Integrate ca
 ```dotenv
 CALENDAR_URLS="https://… webcal://…"
 CALENDAR_ACCOUNTS="first@example.org,second@example.org"
-CALENDAR_DISPLAY_KEY=<replace with the output of openssl rand -hex 32>
 ```
 
-Open Calendar and enter the key to unlock both views. The browser remembers manually entered keys until you use the lock button. Cast receivers can use `#receiver=nest&notesKey=…&calendarKey=…` over HTTPS with URL-encoded keys. The app removes both keys from the fragment and keeps them in memory. `GET /api/calendar` requires `X-Calendar-Key` even when the response is cached. Account labels come from configuration because subscription feeds do not reliably identify the owner.
+Approve each browser or Cast receiver separately. Remove old keys from saved URLs. Account labels come from configuration because subscription feeds do not reliably identify the owner.
 
 The clock shows up to two events today. Tap the summary or open Calendar for seven days in Paris time. Each feed has its own color. Subscriptions are read-only and cached for five minutes.
 
