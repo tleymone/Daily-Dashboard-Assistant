@@ -1,13 +1,14 @@
-import sqlite3
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from secrets import compare_digest
 from typing import Annotated
 
+import sqlcipher3 as sqlite3
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
 
+from . import storage
 from .settings import Settings
 
 router = APIRouter(prefix="/api/notes")
@@ -34,7 +35,7 @@ def database(request: Request, key: str = ""):
     ):
         raise HTTPException(403, "Invalid writer credential")
     DATABASE.parent.mkdir(exist_ok=True)
-    with closing(sqlite3.connect(DATABASE)) as db, db:
+    with closing(storage.connect(DATABASE)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute(
             "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT,"

@@ -24,3 +24,4 @@ starlette==1.11.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 cryptography==51.0.1
+sqlcipher3-binary==0.6.0

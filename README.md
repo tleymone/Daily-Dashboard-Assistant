@@ -164,3 +164,37 @@ cat /var/lib/dashboard-deploy/revision
 ```
 
 `systemctl disable --now dashboard-deploy.timer` — pause future checks.
+
+## Encrypted storage
+
+SQLCipher protects notes, device approvals and sessions at rest. Before the first start, provision a 32-byte random `private/database.key`.
+Keep its parent private and make the file readable only by the service UID
+(Recipe Lab: `APP_UID`; Dashboard/Security: `10001`). For a new key only:
+
+```sh
+umask 077
+mkdir -p private
+(set -C; openssl rand 32 > private/database.key)
+# For Compose, set owner to the service UID/GID before starting.
+```
+
+Keep a separately protected recovery copy. The key must remain stable on upgrades.
+
+Before deploying, take and verify an encrypted Restic backup. The container
+converts an existing plaintext database during startup, checks its contents
+and atomically replaces it. Existing device approvals are retained. Run only
+one writer during migration; never run the old image against the converted
+database. The application refuses to open a database with a missing or wrong key.
+For a native install, run `python -m backend.storage` while the service is stopped.
+For Compose, rebuild and start `dashboard` after provisioning the key.
+
+To roll back, stop the service and restore the pre-migration snapshot with the
+matching image and configuration. Verify on an isolated instance first; a
+pre-migration restore omits writes made after the snapshot. Avoid plaintext
+disk staging when restoring. SQLCipher protects database files, while the
+encrypted Restic repository protects the complete archive. A live server with
+access to the key can still read the database.
+
+Verification (2026-12-30): 15 Python tests and the Docker build passed.
+A container converted synthetic notes at startup; its encrypted backup
+was reopened and the record verified. Production conversion is pending.

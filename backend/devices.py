@@ -5,7 +5,6 @@ import base64
 import hashlib
 import re
 import secrets
-import sqlite3
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -14,6 +13,8 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
+from . import storage
+
 LIFETIME = 8 * 3600
 DATABASE = Path("data/devices.sqlite")
 
@@ -21,7 +22,7 @@ DATABASE = Path("data/devices.sqlite")
 @contextmanager
 def database():
     DATABASE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(DATABASE)) as db, db:
+    with closing(storage.connect(DATABASE)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,label TEXT NOT NULL)")
