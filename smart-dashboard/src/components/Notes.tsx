@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
-import { ChevronRight, Lock, StickyNote, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronRight, StickyNote, Trash2 } from 'lucide-react'
 import { formats, messages, type Language } from '../i18n'
 import { useFeed } from '../useFeed'
-import { useDisplayKey } from '../useDisplayKey'
 
 type Note = { id: number; text: string; created_at: string }
 const interval = () => 15000
@@ -10,32 +9,15 @@ const interval = () => 15000
 type Props = { language: Language; openNotes?: () => void; compact?: boolean }
 
 export default function Notes({ language, openNotes, compact }: Props) {
-  const [key, changeKey] = useDisplayKey('notes')
-  if (compact) return key ? <NoteList language={language} token={key} compact openNotes={openNotes} /> : null
-  const text = messages[language].notes
-
-  return (
-    <section className="notes">
-      <div className="heading">
-        <h2><StickyNote />{messages[language].widgets.notes}</h2>
-        {key && <button title={text.lock} aria-label={text.lock} onClick={() => changeKey('')}><Lock /></button>}
-      </div>
-      {key ? <NoteList language={language} token={key} openNotes={openNotes} /> : (
-        <form onSubmit={(event) => {
-          event.preventDefault()
-          changeKey(String(new FormData(event.currentTarget).get('token') ?? '').trim())
-        }}>
-          <input type="password" name="token" required placeholder={text.key} aria-label={text.key} />
-          <button>{text.unlock}</button>
-        </form>
-      )}
-    </section>
-  )
+  if (compact) return <NoteList language={language} compact openNotes={openNotes} />
+  return <section className="notes">
+    <div className="heading"><h2><StickyNote />{messages[language].widgets.notes}</h2></div>
+    <NoteList language={language} openNotes={openNotes} />
+  </section>
 }
 
-function NoteList({ language, token, openNotes, compact }: Props & { token: string }) {
-  const headers = useMemo(() => ({ 'X-Notes-Key': token }), [token])
-  const { data, failed, refresh } = useFeed<Note[]>('/api/notes', interval, 0, headers)
+function NoteList({ language, openNotes, compact }: Props) {
+  const { data, failed, refresh } = useFeed<Note[]>('/api/notes', interval, 0)
   const [pending, setPending] = useState<number>()
   const [error, setError] = useState(false)
   const text = messages[language].notes
@@ -50,7 +32,7 @@ function NoteList({ language, token, openNotes, compact }: Props & { token: stri
     setError(false)
     try {
       const response = await fetch(`/api/notes/${id}`, {
-        method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(15000),
+        method: 'DELETE', redirect: 'error', signal: AbortSignal.timeout(15000),
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       refresh()

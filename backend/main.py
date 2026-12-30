@@ -2,13 +2,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from secrets import compare_digest
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import access
 from .calendar import Agenda, CalendarFeed
 from .feeds import ProviderError
 from .notes import router
@@ -33,6 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Smart Dashboard", lifespan=lifespan)
+app.middleware("http")(access.protect)
+app.include_router(access.router)
 app.include_router(router)
 
 
@@ -54,12 +56,7 @@ async def get_weather(request: Request) -> Weather:
 
 
 @app.get("/api/calendar")
-async def get_calendar(
-    request: Request, response: Response, x_calendar_key: str = Header("")
-) -> Agenda:
-    expected = request.app.state.settings.calendar_display_key
-    if not expected or not compare_digest(expected.encode(), x_calendar_key.encode()):
-        raise HTTPException(403, "Invalid calendar key")
+async def get_calendar(request: Request, response: Response) -> Agenda:
     response.headers["Cache-Control"] = "private, no-store"
     return await request.app.state.calendar.get()
 

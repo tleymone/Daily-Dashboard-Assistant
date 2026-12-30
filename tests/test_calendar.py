@@ -12,17 +12,18 @@ from backend.settings import PARIS
 
 class CalendarTests(unittest.IsolatedAsyncioTestCase):
     async def test_private_calendar(self):
-        with patch.dict(os.environ, {"CALENDAR_URLS": "", "CALENDAR_DISPLAY_KEY": "test-key"}):
+        with patch.dict(os.environ, {"CALENDAR_URLS": ""}):
             async with (
                 lifespan(app),
                 httpx.AsyncClient(
                     transport=httpx.ASGITransport(app=app), base_url="http://test"
                 ) as client,
             ):
-                for key in ("", "wrong"):
+                for key in ("", "wrong", "test-key"):
                     response = await client.get("/api/calendar", headers={"X-Calendar-Key": key})
-                    self.assertEqual(response.status_code, 403)
-                response = await client.get("/api/calendar", headers={"X-Calendar-Key": "test-key"})
+                    self.assertEqual(response.status_code, 401)
+                with patch("backend.access.devices.authenticated", return_value=True):
+                    response = await client.get("/api/calendar")
                 self.assertEqual(response.status_code, 200)
                 self.assertNotIn("test-key", response.text)
 

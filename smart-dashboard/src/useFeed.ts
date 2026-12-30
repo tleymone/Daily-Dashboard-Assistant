@@ -21,6 +21,7 @@ export function useFeed<T>(url: string, delay: (data: T) => number, maxStaleAge 
       setBusy(true)
       try {
         const response = await fetch(url, { signal: request.signal, cache: 'no-store', headers, redirect: 'error' })
+        if (response.status === 401) window.dispatchEvent(new Event('device-denied'))
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const data: T = await response.json()
         if (disposed || request !== active) return

@@ -35,10 +35,15 @@ def siri(*deliveries: dict) -> dict:
 
 
 class RoutesTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        approval = patch("backend.access.devices.authenticated", return_value=True)
+        approval.start()
+        self.addCleanup(approval.stop)
+
     async def test_shared_notes(self):
-        env = {"NOTES_WRITE_KEY": "writer", "NOTES_DISPLAY_KEY": "screen"}
+        env = {"NOTES_WRITE_KEY": "writer"}
         write = {"X-Notes-Key": "writer"}
-        display = {"X-Notes-Key": "screen"}
+        display = {"Origin": "https://dashboard"}
         url = "/api/notes"
         with (
             TemporaryDirectory() as folder,
@@ -50,8 +55,6 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
             ) as client:
                 async with lifespan(app):
                     self.assertIs((await client.get("/api/config")).json()["notes_enabled"], True)
-                    for headers in ({}, write):
-                        self.assertEqual((await client.get(url, headers=headers)).status_code, 403)
                     for text in ("   ", "a" * 501):
                         result = await client.post(url, headers=write, json={"text": text})
                         self.assertEqual(result.status_code, 422)
@@ -65,7 +68,6 @@ class RoutesTest(unittest.IsolatedAsyncioTestCase):
                 async with lifespan(app):
                     self.assertEqual((await client.get(url, headers=display)).json(), [note])
                     item = f"{url}/{note['id']}"
-                    self.assertEqual((await client.delete(item, headers=write)).status_code, 403)
                     self.assertEqual((await client.delete(item, headers=display)).status_code, 204)
                     self.assertEqual((await client.get(url, headers=display)).json(), [])
 

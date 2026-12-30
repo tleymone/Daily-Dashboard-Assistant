@@ -1,6 +1,4 @@
-import { useMemo } from 'react'
-import { CalendarDays, Lock } from 'lucide-react'
-import { useDisplayKey } from '../useDisplayKey'
+import { CalendarDays } from 'lucide-react'
 import { formats, messages, parisDay } from '../i18n'
 import type { Language } from '../i18n'
 import { useFeed } from '../useFeed'
@@ -21,30 +19,15 @@ function occursOn(event: Event, day: string) {
 type Props = { language: Language; openCalendar?: () => void; compact?: boolean }
 
 export default function Calendar({ language, openCalendar, compact }: Props) {
-  const [key, changeKey] = useDisplayKey('calendar')
-  if (compact) return key ? <Events language={language} token={key} compact /> : null
-  const text = messages[language]
-  if (openCalendar) return key ? <Events language={language} token={key} openCalendar={openCalendar} /> : null
+  if (compact || openCalendar) return <Events language={language} compact={compact} openCalendar={openCalendar} />
   return <>
-    <div className="heading">
-      <h1>{text.calendar}</h1>
-      {key && <button title={text.notes.lock} aria-label={text.notes.lock} onClick={() => changeKey('')}><Lock /></button>}
-    </div>
-    {key ? <Events language={language} token={key} /> : (
-      <form onSubmit={event => {
-        event.preventDefault()
-        changeKey(String(new FormData(event.currentTarget).get('token') ?? '').trim())
-      }}>
-        <input type="password" name="token" required placeholder={text.notes.key} aria-label={text.notes.key} />
-        <button>{text.notes.unlock}</button>
-      </form>
-    )}
+    <div className="heading"><h1>{messages[language].calendar}</h1></div>
+    <Events language={language} />
   </>
 }
 
-function Events({ language, openCalendar, token, compact }: Props & { token: string }) {
-  const headers = useMemo(() => ({ 'X-Calendar-Key': token }), [token])
-  const { data, failed } = useFeed<Agenda>('/api/calendar', refreshInterval, 0, headers)
+function Events({ language, openCalendar, compact }: Props) {
+  const { data, failed } = useFeed<Agenda>('/api/calendar', refreshInterval, 0)
   const now = useNow()
   const today = parisDay.format(now)
   const text = messages[language]
